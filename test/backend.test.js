@@ -17,7 +17,7 @@ const coBan = () => ({ toa: 'W1', can: '1205', ten: 'Nguyễn Văn An', sdt: '09
 t('caiDat tạo đủ trang tính và mật khẩu', () => {
   ['Phiếu', 'Xe', 'Căn hộ', 'Cấu hình', 'Nhật ký'].forEach(n => assert(env._sheets[n], n));
   assert(env._props.ADMIN_KEY && env._props.ADMIN_KEY.length >= 8);
-  assert.strictEqual(env._sheets['Cấu hình'].rows.length, 1 + 8);
+  assert.strictEqual(env._sheets['Cấu hình'].rows.length, 1 + 15);
 });
 
 t('boot trả cấu hình và danh sách căn', () => {
@@ -62,7 +62,7 @@ t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + �
   assert(r.ok, r.error);
   ma1 = r.data.ma;
   assert(/^W1-T\d{4}-001-[A-Z2-9]{3}$/.test(ma1), ma1);
-  assert.strictEqual(r.data.phi, 100000, 'thẻ đầu miễn phí, thẻ 2 tính phí');
+  assert.strictEqual(r.data.phi, 2 * 100000 + 80000 + 60000, 'thẻ đồng giá 100.000đ + xe máy 80.000đ + xe đạp 60.000đ');
   const p = env._sheets['Phiếu'].rows[1];
   assert.strictEqual(p[5], '0905123456', 'giữ số 0 đầu SĐT');
   assert.strictEqual(p[3], '1205');
@@ -160,6 +160,20 @@ t('căn tầng 1–9 ghi thiếu số 0 (205) được hiểu là 0205', () => {
   const e3 = makeEnv(); e3.caiDat(); e3._sheets['Căn hộ'].appendRow(['W1', 102]);   // BQLTN gõ 102 dạng số
   assert.deepStrictEqual(post(e3, 'boot', []).data.can.W1, ['0102']);
   assert(post(e3, 'guiPhieu', [Object.assign({}, d, { can: 'W1.01.02' })]).ok);
+});
+
+t('phí ô tô trong nhà: W2, W3 700.000đ; W1, W4 1.000.000đ', () => {
+  const b = post(env, 'boot', []).data;
+  assert.strictEqual(b.phiXe.W1['Ô tô (đỗ trong nhà)'], 1000000);
+  assert.strictEqual(b.phiXe.W2['Ô tô (đỗ trong nhà)'], 700000);
+  assert.strictEqual(b.phiXe.W3['Ô tô (đỗ trong nhà)'], 700000);
+  assert.strictEqual(b.phiXe.W4['Xe máy điện / xe đạp điện'], 120000);
+  const e4 = makeEnv(); e4.caiDat();
+  const d = { toa: 'W2', can: '0801', ten: 'Trần Văn B', sdt: '0933000111', tuCach: 'Người thuê', camKet: [true, true, true],
+    viec: ['GUI_XE'], guiXe: [{ loai: 'Ô tô (đỗ trong nhà)', bien: '75A-111.11', the: 'W2.1' }, { loai: 'Ô tô (đỗ ngoài trời)', bien: '75A-222.22', the: 'W2.1' }] };
+  const r = post(e4, 'guiPhieu', [d]); assert(r.ok, r.error);
+  assert.strictEqual(r.data.phi, 700000 + 500000);
+  assert(/700\.000đ\/tháng/.test(r.data.tomTat[0]), r.data.tomTat[0]);
 });
 
 console.log(`\n${pass} bài kiểm tra đạt`);

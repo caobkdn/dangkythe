@@ -51,6 +51,13 @@ const MAC_DINH = {
   'Hotline': '036 94 98 968',
   'Tòa': 'W1,W2,W3,W4',
   'Phí làm thẻ (đ/thẻ)': 100000,
+  'Phí xe tháng: Xe đạp': 60000,
+  'Phí xe tháng: Xe máy': 80000,
+  'Phí xe tháng: Xe máy điện / xe đạp điện': 120000,
+  'Phí xe tháng: Ô tô (đỗ ngoài trời)': 500000,
+  'Phí xe tháng: Ô tô (đỗ trong nhà)': 1000000,
+  'Phí xe tháng: Ô tô (đỗ trong nhà) – W2': 700000,
+  'Phí xe tháng: Ô tô (đỗ trong nhà) – W3': 700000,
   'Thời gian xử lý': '3–5 ngày làm việc',
   'Báo trước ngừng gửi xe (ngày làm việc)': 3,
   'Link trang quản lý': ''
@@ -133,6 +140,12 @@ function cauHinh() {
   return out;
 }
 
+/** Phí gửi xe tháng theo loại xe và tòa. Dòng "Phí xe tháng: <loại> – <tòa>" trong Cấu hình (nếu có) được ưu tiên. */
+function phiXe(loai, toa) {
+  const c = cauHinh(), rieng = c['Phí xe tháng: ' + loai + ' – ' + toa];
+  return Number(rieng !== undefined && rieng !== '' ? rieng : c['Phí xe tháng: ' + loai]) || 0;
+}
+
 function dsToa() {
   return String(cauHinh()['Tòa']).split(/[,;\s]+/).map(t => t.trim().toUpperCase()).filter(Boolean);
 }
@@ -176,6 +189,7 @@ function boot() {
     tenBQL: c['Tên BQL'], donVi: c['Đơn vị'], hotline: String(c['Hotline']),
     toaMo: dsToa(), can: dsCan(),
     phiThe: Number(c['Phí làm thẻ (đ/thẻ)']) || 0,
+    phiXe: dsToa().reduce((o, t) => { o[t] = {}; LOAI_XE.forEach(l => o[t][l] = phiXe(l, t)); return o; }, {}),
     thoiGian: c['Thời gian xử lý'],
     baoTruoc: Number(c['Báo trước ngừng gửi xe (ngày làm việc)']) || 0,
     viec: VIEC, tuCach: TU_CACH, lyDoThe: LY_DO_THE, lyDoHuy: LY_DO_HUY, loaiXe: LOAI_XE
@@ -223,9 +237,10 @@ function guiPhieu(d) {
     const nguoi = (Array.isArray(x.nguoiDung) ? x.nguoiDung : []).slice(0, so).map(n => chu(n, 60));
     const bienCu = dsBien(x.xeCu);
     if (x.ganXeCu && !bienCu.length) loi('Làm thẻ: vui lòng ghi biển số xe đã gửi tháng cần gắn vào thẻ mới.');
-    phi += (lyDo === 'Làm thẻ lần đầu' ? Math.max(0, so - 1) : so) * phiThe;
+    const phiLam = so * phiThe;   // đồng giá mọi thẻ
+    phi += phiLam;
     ct.LAM_THE = { lyDo: lyDo, soThe: so, nguoiDung: nguoi, xeCu: x.ganXeCu ? bienCu : [] };
-    tt.push('Làm ' + so + ' thẻ (' + lyDo.toLowerCase() + ')' + (x.ganXeCu ? ', gắn xe cũ: ' + bienCu.join(', ') : ''));
+    tt.push('Làm ' + so + ' thẻ (' + lyDo.toLowerCase() + ')' + (phiLam ? ' – ' + tien(phiLam) : '') + (x.ganXeCu ? ', gắn xe cũ: ' + bienCu.join(', ') : ''));
     if (x.ganXeCu) bienCu.forEach(b => xe.push(['Gắn vào thẻ mới', '', b, 'Thẻ mới', '', '']));
   }
 
@@ -261,11 +276,12 @@ function guiPhieu(d) {
       const loai = LOAI_XE.indexOf(x.loai) >= 0 ? x.loai : loi('Xe ' + (i + 1) + ': vui lòng chọn loại xe.');
       const bien = chu(x.bien, 40).toUpperCase() || loi('Xe ' + (i + 1) + ': vui lòng ghi biển số (xe đạp ghi màu xe).');
       const the = chu(x.the, 120) || loi('Xe ' + (i + 1) + ': vui lòng ghi thẻ cần gắn xe.');
-      const r = { loai: loai, bien: bien, the: the, ghiChu: chu(x.ghiChu, 200) };
+      const r = { loai: loai, bien: bien, the: the, ghiChu: chu(x.ghiChu, 200), phi: phiXe(loai, toa) };
+      phi += r.phi;
       xe.push(['Đăng ký gửi mới', loai, bien, the, '', r.ghiChu]);
       return r;
     });
-    tt.push('Gửi xe mới: ' + ct.GUI_XE.map(x => x.bien + ' (' + x.loai + ')').join(', '));
+    tt.push('Gửi xe mới: ' + ct.GUI_XE.map(x => x.bien + ' (' + x.loai + (x.phi ? ', ' + tien(x.phi) + '/tháng' : '') + ')').join(', '));
   }
 
   if (viec.indexOf('DOI_XE') >= 0) {

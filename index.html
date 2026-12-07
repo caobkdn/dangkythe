@@ -227,6 +227,7 @@
       <h2>Đăng ký gửi xe mới</h2>
       <div id="xeList"></div>
       <button type="button" class="add" id="xeAdd" onclick="themXe()">+ Thêm xe</button>
+      <div class="fee"><span>Phí gửi xe tháng dự kiến <span class="opt">(vé tháng tính theo tháng dương lịch)</span></span><b id="xePhi">0đ</b></div>
       <div class="hint">Tối đa 5 xe mỗi phiếu. Chỗ đỗ được bố trí theo khả năng thực tế và quy định của tòa nhà.</div>
     </div>
 
@@ -360,7 +361,7 @@ function init(){
   $('toa').innerHTML = (B.toaMo.length > 1 ? '<option value="">– Chọn –</option>' : '') + B.toaMo.map(t=>`<option>${t}</option>`).join('');
   if (B.toaMo.indexOf(toaQ) >= 0) $('toa').value = toaQ;
   S.toa = $('toa').value;
-  $('toa').onchange = ()=>{ S.toa = $('toa').value; napCan(); kiemCan(); };
+  $('toa').onchange = ()=>{ S.toa = $('toa').value; napCan(); kiemCan(); veXe(); };
   napCan();
   $('can').addEventListener('input', kiemCan);
 
@@ -378,7 +379,8 @@ function init(){
   $('nxNgay').onchange = kiemNgayNgung;
 
   $('notes').innerHTML = [
-    B.phiThe ? `Thẻ đầu tiên của mỗi căn miễn phí. Thẻ làm thêm hoặc làm lại do mất, hỏng: ${tien(B.phiThe)}/thẻ.` : '',
+    B.phiThe ? `Phí làm thẻ (làm mới, làm thêm, làm lại do mất, hỏng): ${tien(B.phiThe)}/thẻ.` : '',
+    'Vé tháng gửi xe tính theo tháng dương lịch, từ ngày 01 đến ngày cuối tháng.',
     'Mất thẻ phải báo ngay cho BQLTN để khóa thẻ cũ. BQLTN không chịu trách nhiệm với rủi ro do báo chậm.',
     B.baoTruoc ? `Ngừng gửi xe: báo trước ít nhất ${B.baoTruoc} ngày làm việc.` : '',
     'Xe đạp: tự trang bị khóa và khóa đúng vị trí theo hướng dẫn của bảo vệ.',
@@ -431,10 +433,9 @@ function veNguoi(){
     `<input type="text" maxlength="60" placeholder="Thẻ ${i+1}: họ tên người dùng" value="${esc(cu[i]||'')}" style="margin-top:${i?8:0}px">`).join('');
 }
 function tinhPhi(){
-  const lanDau = S.lyDo === 'Làm thẻ lần đầu';
-  const phi = (lanDau ? Math.max(0, S.so-1) : S.so) * B.phiThe;
+  const phi = S.so * B.phiThe;   // đồng giá mọi thẻ
   $('ltPhi').textContent = tien(phi);
-  $('ltPhiNote').textContent = lanDau ? '(thẻ đầu tiên miễn phí)' : (S.lyDo ? '' : '(chọn lý do để tính)');
+  $('ltPhiNote').textContent = '(' + tien(B.phiThe) + '/thẻ)';
   return phi;
 }
 
@@ -456,7 +457,7 @@ function veXe(){
     return `<div class="vh">
       <div class="top"><b>Xe ${i+1}</b>${S.xe.length>1?`<button type="button" onclick="xoaXe(${i})">Xóa</button>`:''}</div>
       <label class="l first">Loại xe</label>
-      <select class="xLoai"><option value="">– Chọn loại xe –</option>${B.loaiXe.map(t=>`<option ${t===x.loai?'selected':''}>${esc(t)}</option>`).join('')}</select>
+      <select class="xLoai"><option value="">– Chọn loại xe –</option>${B.loaiXe.slice().sort((p,q)=>THU_TU_XE.indexOf(p)-THU_TU_XE.indexOf(q)).map(t=>`<option value="${esc(t)}" ${t===x.loai?'selected':''}>${esc(TEN_XE[t]||t)} – ${tien(phiXeToa(t))}/tháng</option>`).join('')}</select>
       <label class="l">Biển số</label>
       <input type="text" class="xBien" maxlength="40" value="${esc(x.bien)}" placeholder="Ví dụ 75A-123.45 · Xe đạp: ghi màu xe" autocapitalize="characters">
       <label class="l">Gắn vào thẻ</label>
@@ -468,6 +469,23 @@ function veXe(){
   }).join('');
   $('xeList').querySelectorAll('.xMoi').forEach(cb=>cb.onchange=()=>cb.closest('.vh').querySelector('.xThe').classList.toggle('hide', cb.checked));
   $('xeAdd').classList.toggle('hide', S.xe.length >= 5);
+  $('xeList').querySelectorAll('.xLoai').forEach(sel=>sel.onchange = tinhPhiXe);
+  tinhPhiXe();
+}
+const THU_TU_XE = ['Xe đạp','Xe máy','Xe máy điện / xe đạp điện','Ô tô (đỗ ngoài trời)','Ô tô (đỗ trong nhà)'];   // theo Biểu phí gửi xe
+const TEN_XE = {
+  'Xe đạp': 'Xe đạp',
+  'Xe máy': 'Xe máy, mô tô 2 bánh, xe thô sơ khác',
+  'Xe máy điện / xe đạp điện': 'Xe máy điện, xe đạp điện (gồm tiền điện sạc)',
+  'Ô tô (đỗ ngoài trời)': 'Ô tô con đến 7 chỗ, taxi, mô tô 3 bánh – đỗ ngoài trời',
+  'Ô tô (đỗ trong nhà)': 'Ô tô con đến 7 chỗ, taxi, mô tô 3 bánh – đỗ trong nhà'
+};
+function phiXeToa(loai){ return ((B.phiXe || {})[S.toa] || (B.phiXe || {})[B.toaMo[0]] || {})[loai] || 0; }
+function tinhPhiXe(){
+  const ds = Array.from(document.querySelectorAll('#xeList .xLoai')).map(x=>x.value).filter(Boolean);
+  const tong = ds.reduce((a, l)=>a + phiXeToa(l), 0);
+  $('xePhi').textContent = tien(tong) + (ds.length ? '' : '');
+  return tong;
 }
 
 /* ngừng gửi xe: cảnh báo nếu báo trước chưa đủ số ngày làm việc */
@@ -619,9 +637,9 @@ function khungCK(toa, phi, ma){
   const dong = anhVietQR(tk.stk, phi, ma), id = 'ck' + Math.random().toString(36).slice(2, 8);
   const anh = dong || tk.anh;
   return `<div class="cktt" id="${id}">
-    <h3>Chuyển khoản phí làm thẻ</h3>
+    <h3>Chuyển khoản phí</h3>
     <div class="amt">${tien(phi)}</div>
-    <div class="hint">Phí dự kiến. Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
+    <div class="hint">Phí dự kiến, gồm phí làm thẻ và phí gửi xe tháng đầu (nếu có). Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
     <img src="${anh}" alt="Mã QR chuyển khoản tòa ${esc(toa)}" onerror="document.getElementById('${id}').style.display='none'">
     <a class="dl" href="${anh}" download="QR chuyen khoan ${esc(ma)}.${dong ? 'gif' : 'jpg'}">⬇ Lưu ảnh mã QR</a>
     <div class="kv" style="max-width:320px;margin:10px auto 0">

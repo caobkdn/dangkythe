@@ -64,6 +64,25 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 
 Vào **Settings → Pages → Source: Deploy from a branch → Branch: `main`, thư mục `/ (root)`**.
 
+## Phí
+
+Phí lấy theo Biểu phí gửi xe West Sky và được ghi trong trang tính **Cấu hình**. BQLTN sửa số tiền ở đó, không cần sửa code.
+
+- **Làm thẻ:** 100.000đ/thẻ, đồng giá cho mọi trường hợp (làm mới, làm thêm, làm lại).
+- **Gửi xe tháng:**
+
+| Loại xe | Đồng/xe/tháng |
+|---|---|
+| Xe đạp | 60.000 |
+| Xe máy | 80.000 |
+| Xe máy điện / xe đạp điện | 120.000 |
+| Ô tô đỗ ngoài trời | 500.000 |
+| Ô tô đỗ trong nhà | 1.000.000 (riêng W2, W3: 700.000) |
+
+Muốn tòa nào có giá riêng thì thêm một dòng `Phí xe tháng: <loại xe> – <tòa>` vào trang tính Cấu hình. Dòng này được ưu tiên hơn giá chung.
+
+- **Phí dự kiến của phiếu** = phí làm thẻ + phí gửi xe tháng đầu. Đây cũng là số tiền in sẵn trong mã VietQR.
+
 ## Bản đang chạy
 
 - Google Sheet: "Đăng ký thẻ cư dân West Sky", trên tài khoản sugbqltn@gmail.com.
