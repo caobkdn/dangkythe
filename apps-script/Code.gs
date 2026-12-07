@@ -10,6 +10,18 @@
  *   FOLDER_ID          thư mục Drive lưu ảnh (tự tạo nếu để trống)
  */
 
+/** ID của Google Sheet lưu dữ liệu. Để trống nếu dự án Apps Script được mở từ chính Sheet đó
+ *  (Tiện ích mở rộng → Apps Script). Nếu dự án tạo riêng, dán ID Sheet vào đây:
+ *  docs.google.com/spreadsheets/d/<ID>/edit */
+const SHEET_ID = '';
+
+function bangTinh() {
+  if (SHEET_ID) return SpreadsheetApp.openById(SHEET_ID);
+  const ss = SpreadsheetApp.getActive();
+  if (!ss) throw new Error('Dự án Apps Script chưa gắn với Google Sheet: hãy dán ID Sheet vào biến SHEET_ID.');
+  return ss;
+}
+
 const SH = { PHIEU: 'Phiếu', XE: 'Xe', CAN: 'Căn hộ', CH: 'Cấu hình', NK: 'Nhật ký' };
 
 const VIEC = {
@@ -73,7 +85,7 @@ function doGet() {
 
 /** Chạy một lần sau khi dán code: tạo các trang tính và cấu hình mặc định. */
 function caiDat() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = bangTinh();
   taoSheet(SH.PHIEU, COT_PHIEU);
   taoSheet(SH.XE, COT_XE);
   taoSheet(SH.NK, COT_NK);
@@ -92,7 +104,7 @@ function caiDat() {
 }
 
 function taoSheet(ten, cot) {
-  const ss = SpreadsheetApp.getActive();
+  const ss = bangTinh();
   let s = ss.getSheetByName(ten);
   if (!s) s = ss.insertSheet(ten);
   if (s.getLastRow() === 0) {
@@ -104,7 +116,7 @@ function taoSheet(ten, cot) {
 }
 
 function sheet(ten) {
-  const s = SpreadsheetApp.getActive().getSheetByName(ten);
+  const s = bangTinh().getSheetByName(ten);
   if (!s) throw new Error('Chưa cài đặt máy chủ (thiếu trang tính "' + ten + '"). Hãy chạy hàm caiDat.');
   return s;
 }
@@ -113,7 +125,7 @@ function cauHinh() {
   const c = CacheService.getScriptCache().get('cauhinh');
   if (c) return JSON.parse(c);
   const out = Object.assign({}, MAC_DINH);
-  const s = SpreadsheetApp.getActive().getSheetByName(SH.CH);
+  const s = bangTinh().getSheetByName(SH.CH);
   if (s && s.getLastRow() > 1) {
     s.getRange(2, 1, s.getLastRow() - 1, 2).getValues().forEach(r => { if (r[0]) out[String(r[0]).trim()] = r[1]; });
   }
@@ -130,7 +142,7 @@ function dsCan() {
   const cache = CacheService.getScriptCache(), c = cache.get('dscan');
   if (c) return JSON.parse(c);
   const out = {};
-  const s = SpreadsheetApp.getActive().getSheetByName(SH.CAN);
+  const s = bangTinh().getSheetByName(SH.CAN);
   if (s && s.getLastRow() > 1) {
     s.getRange(2, 1, s.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
       const t = String(r[0]).trim().toUpperCase(), can = chuanCan(r[1]);

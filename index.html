@@ -306,7 +306,7 @@
 
 <script>
 /* Dán link Web app của Google Apps Script vào đây (xem README.md) */
-const API = 'DAN_LINK_APPS_SCRIPT_VAO_DAY';
+const API = 'https://script.google.com/macros/s/AKfycbzSQfEOg0KMMQotgI2YZSpVVHtltB3bmP0ZEGwYoXvG82YNTIm2j8mp9FpTvlwsnXI/exec';
 
 function goiApi(fn, args){
   return fetch(API, { method:'POST', credentials:'omit', redirect:'follow', body: JSON.stringify({ fn: fn, args: args || [] }) })

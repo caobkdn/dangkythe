@@ -37,6 +37,7 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 
 1. Đăng nhập tài khoản Google của BQL. Tạo **Google Sheet mới**, đặt tên `Đăng ký thẻ cư dân West Sky`.
 2. Trong Sheet, mở **Tiện ích mở rộng → Apps Script**. Xóa code mẫu, dán toàn bộ nội dung `apps-script/Code.gs`, rồi bấm 💾 Lưu.
+   Nếu tạo dự án Apps Script riêng, không mở từ Sheet, hãy dán ID của Sheet vào biến `SHEET_ID` ở đầu code. ID là đoạn nằm giữa `/d/` và `/edit` trong link Sheet.
 3. Trên thanh công cụ, chọn hàm `caiDat` rồi bấm **Chạy**. Khi Google hỏi quyền, chọn tài khoản rồi chọn **Nâng cao → Đi tới… (không an toàn) → Cho phép**. Code cần ba quyền: Sheet, Drive (lưu ảnh) và gọi web ra ngoài (Telegram).
 4. Mở **Nhật ký thực thi** để lấy mật khẩu trang quản lý (`ADMIN_KEY`). Muốn đổi mật khẩu thì vào **Cài đặt dự án (⚙) → Thuộc tính tập lệnh**.
 5. Quay lại Sheet:
@@ -60,6 +61,11 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 ### Bật GitHub Pages
 
 Vào **Settings → Pages → Source: Deploy from a branch → Branch: `main`, thư mục `/ (root)`**.
+
+## Bản đang chạy
+
+- Google Sheet: "Đăng ký thẻ cư dân West Sky", trên tài khoản sugbqltn@gmail.com.
+- Dự án Apps Script cùng tên, tạo riêng và nối với Sheet qua `SHEET_ID`. Bản triển khai đầu tiên là "Bản 1", ngày 07/12/2026.
 
 ## Dữ liệu trong Google Sheet
 
