@@ -57,6 +57,29 @@
   .tpl button{border:1px dashed var(--bd);background:#fff;border-radius:8px;padding:4px 8px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--mu)}
   .row{display:flex;gap:8px}.row>*{flex:1}
   .stat{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mu);margin-top:8px}
+  .vtabs{display:flex;background:#e4ebf4;border-radius:12px;padding:4px;margin:4px 0 10px}
+  .vtabs button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font:inherit;font-weight:600;color:var(--mu);cursor:pointer}
+  .vtabs button.on{background:#fff;color:var(--g);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  @media(max-width:560px){.tiles{grid-template-columns:1fr 1fr}}
+  .tile{background:#fff;border:1px solid #e3eaf3;border-radius:12px;padding:12px}
+  .tile .k{font-size:12.5px;color:var(--mu)}
+  .tile .v{font-size:26px;font-weight:700;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
+  .tile .s{font-size:12px;color:var(--mu);margin-top:2px}
+  .tile.warn .v{color:var(--red)}
+  table.tk{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  table.tk th{font-size:12.5px;color:var(--mu);font-weight:600;text-align:right;padding:6px 6px;border-bottom:1px solid var(--bd)}
+  table.tk td{text-align:right;padding:8px 6px;border-bottom:1px solid #eef2f7}
+  table.tk th:first-child,table.tk td:first-child{text-align:left}
+  table.tk tr.sum td{font-weight:700;border-bottom:0}
+  .bars{display:grid;gap:8px}
+  .bar{display:grid;grid-template-columns:170px 1fr 34px;gap:8px;align-items:center;font-size:13.5px}
+  @media(max-width:560px){.bar{grid-template-columns:120px 1fr 30px}}
+  .bar .tr{height:14px;background:#eef2f7;border-radius:4px;overflow:hidden}
+  .bar .fl{height:100%;background:var(--g);border-radius:0 4px 4px 0}
+  .bar b{text-align:right;font-variant-numeric:tabular-nums}
+  .late{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:var(--redl);border:0;border-radius:10px;padding:9px 11px;margin-top:6px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--tx)}
+  .late .d{margin-left:auto;color:var(--red);font-weight:700;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -71,6 +94,20 @@
   </div>
 
   <div id="vMain" class="hide">
+    <div class="vtabs"><button id="tbDs" class="on" onclick="xem('ds')">📋 Danh sách phiếu</button><button id="tbTk" onclick="xem('tk')">📊 Thống kê</button></div>
+    <div id="vTk" class="hide">
+      <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <label for="tkThang" style="margin:0">Phiếu gửi trong</label>
+        <select id="tkThang" style="width:auto;flex:1;min-width:160px" onchange="thongKe()"></select>
+      </div>
+      <div class="tiles" id="tkTiles"></div>
+      <div class="card"><h3>Theo tòa</h3><div style="overflow-x:auto"><table class="tk" id="tkToa"></table></div></div>
+      <div class="card"><h3>Theo việc cần làm</h3><div class="bars" id="tkViec"></div>
+        <p class="hint" style="margin:8px 0 0">Một phiếu có nhiều việc thì được đếm ở từng việc.</p></div>
+      <div class="card"><h3>Phiếu quá hạn</h3><div id="tkTre"></div></div>
+      <p class="hint" id="tkNote"></p>
+    </div>
+    <div id="vDs">
     <div class="card">
       <div class="filters">
         <select id="fToa"></select>
@@ -81,8 +118,9 @@
       <div class="chips" id="fTT"></div>
       <div class="stat" id="stat"></div>
     </div>
-    <div id="errMain" class="err hide"></div>
     <div id="list"></div>
+    </div>
+    <div id="errMain" class="err hide"></div>
   </div>
 </div>
 
@@ -131,7 +169,7 @@ function dangXuat(){ try { sessionStorage.removeItem('ql_key'); } catch(_){} loc
 function tai(){
   loi('errMain',''); $('list').innerHTML = '<div class="card hint">Đang tải…</div>';
   goiApi('qlDanhSach', [KEY]).then(d=>{
-    DS = d; ve();
+    DS = d; ve(); napThang(); thongKe();
     const ma = new URLSearchParams(location.search).get('ma');
     if (ma && !$('modal').dataset.daMo) { $('modal').dataset.daMo = 1; mo(ma); }
   }).catch(e=>{ $('list').innerHTML=''; loi('errMain', e.message); });
@@ -157,6 +195,66 @@ function ve(){
       <div class="r1"><span class="ma">${esc(p.ma)}</span>${bd(p.tt)}<span class="tm">${esc(p.tg)}</span></div>
       <div class="r2"><b>${esc(p.toa)}-${esc(p.can)}</b> · ${esc(p.ten)} · ${esc(p.viec)}</div>
       <div class="r3">${esc(p.tomTat)}</div></button>`).join('') : '<div class="card hint">Không có phiếu nào.</div>';
+}
+
+/* ---------------- thống kê ---------------- */
+const HAN_XL = 5;   // hạn xử lý: 5 ngày làm việc (theo "3–5 ngày làm việc" trong Cấu hình)
+function xem(v){
+  $('tbDs').classList.toggle('on', v==='ds'); $('tbTk').classList.toggle('on', v==='tk');
+  $('vDs').classList.toggle('hide', v!=='ds'); $('vTk').classList.toggle('hide', v!=='tk');
+}
+function docNgay(s){ const m = /(\d{1,2}):(\d{2}) (\d{2})\/(\d{2})\/(\d{4})/.exec(s||''); return m ? new Date(+m[5], +m[4]-1, +m[3], +m[1], +m[2]) : null; }
+function ngayLV(tu, den){
+  let n = 0; const d = new Date(tu.getFullYear(), tu.getMonth(), tu.getDate());
+  const cuoi = new Date(den.getFullYear(), den.getMonth(), den.getDate());
+  while (d < cuoi) { d.setDate(d.getDate()+1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
+  return n;
+}
+const xongTT = t => t === 'Hoàn thành' || t === 'Từ chối';
+function napThang(){
+  const cu = $('tkThang').value, ds = [];
+  DS.forEach(p=>{ const d = docNgay(p.tg); if (d) { const k = d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); if (ds.indexOf(k)<0) ds.push(k); } });
+  const nay = new Date(), kNay = nay.getFullYear()+'-'+('0'+(nay.getMonth()+1)).slice(-2);
+  if (ds.indexOf(kNay) < 0) ds.push(kNay);
+  ds.sort().reverse();
+  $('tkThang').innerHTML = ds.map(k=>`<option value="${k}">Tháng ${+k.slice(5)}/${k.slice(0,4)}</option>`).join('') + '<option value="">Tất cả (500 phiếu gần nhất)</option>';
+  $('tkThang').value = cu && (ds.indexOf(cu)>=0 || cu==='') ? cu : kNay;
+}
+function thongKe(){
+  const thang = $('tkThang').value, nay = new Date();
+  const tat = DS.map(p=>{
+    const g = docNgay(p.tg), c = docNgay(p.capNhat);
+    const tre = !xongTT(p.tt) && p.tt !== 'Cần bổ sung' && g ? ngayLV(g, nay) : 0;
+    return Object.assign({}, p, { _g:g, _c:c, _tre: tre > HAN_XL ? tre : 0,
+      _xl: p.tt === 'Hoàn thành' && g && c ? ngayLV(g, c) : null,
+      _thu: Number(p.phiThu) || 0, _phi: Number(p.phi) || 0 });
+  });
+  const ps = tat.filter(p=> !thang || (p._g && p._g.getFullYear()+'-'+('0'+(p._g.getMonth()+1)).slice(-2) === thang));
+  const dem = f => ps.filter(f).length, tong = (a, k) => a.reduce((s,p)=>s+p[k],0);
+  const xl = ps.filter(p=>p._xl!=null), tb = xl.length ? (tong(xl,'_xl')/xl.length) : null;
+  const tre = tat.filter(p=>p._tre).sort((a,b)=>b._tre-a._tre);   // quá hạn: xét mọi tháng
+  const chuaThu = ps.filter(p=>p.tt!=='Từ chối' && p._phi && (p.phiThu===''||p.phiThu==null));
+  $('tkTiles').innerHTML = [
+    ['Tổng phiếu', ps.length, ''],
+    ['Chưa xong', dem(p=>!xongTT(p.tt)), dem(p=>p.tt==='Cần bổ sung') ? dem(p=>p.tt==='Cần bổ sung') + ' phiếu chờ cư dân bổ sung' : ''],
+    ['⚠ Quá hạn', tre.length, `chưa xong sau ${HAN_XL} ngày làm việc (mọi tháng)`, tre.length ? 'warn' : ''],
+    ['Hoàn thành', dem(p=>p.tt==='Hoàn thành'), dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' phiếu từ chối' : ''],
+    ['Thời gian xử lý TB', tb==null ? '–' : tb.toFixed(1).replace('.',','), 'ngày làm việc, phiếu hoàn thành'],
+    ['Phí đã thu', tien(tong(ps,'_thu')), chuaThu.length ? `${chuaThu.length} phiếu chưa ghi phí, dự kiến ${tien(tong(chuaThu,'_phi'))}` : '']
+  ].map(t=>`<div class="tile ${t[3]||''}"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
+
+  const toas = (CFG.toaMo||[]).slice(); ps.forEach(p=>{ if (toas.indexOf(p.toa)<0) toas.push(p.toa); });
+  const dong = (ten, a) => `<tr><td>${ten}</td><td>${a.length}</td><td>${a.filter(p=>!xongTT(p.tt)).length}</td><td>${tre.filter(p=>a===ps ? true : p.toa===a._toa).length || ''}</td><td>${a.filter(p=>p.tt==='Hoàn thành').length}</td><td>${tien(tong(a,'_thu'))}</td></tr>`;
+  $('tkToa').innerHTML = '<tr><th>Tòa</th><th>Tổng</th><th>Chưa xong</th><th>Quá hạn</th><th>Hoàn thành</th><th>Phí đã thu</th></tr>' +
+    toas.map(t=>{ const a = ps.filter(p=>p.toa===t); a._toa = t; return dong(t, a); }).join('') + dong('Cộng', ps).replace('<tr>','<tr class="sum">');
+
+  const vs = Object.values(CFG.viec).map(v=>[v, dem(p=>String(p.viec).indexOf(v)>=0)]).sort((a,b)=>b[1]-a[1]);
+  const max = Math.max(1, ...vs.map(v=>v[1]));
+  $('tkViec').innerHTML = vs.map(v=>`<div class="bar" title="${esc(v[0])}: ${v[1]} phiếu"><span>${esc(v[0])}</span><div class="tr"><div class="fl" style="width:${v[1]?Math.max(2, v[1]/max*100):0}%"></div></div><b>${v[1]}</b></div>`).join('');
+
+  $('tkTre').innerHTML = tre.length ? tre.slice(0,30).map(p=>`<button class="late" onclick="mo('${esc(p.ma)}')"><span><b>${esc(p.toa)}-${esc(p.can)}</b> · ${esc(p.viec)}<br><span class="hint">${esc(p.ma)} · ${esc(p.tt)}</span></span><span class="d">${p._tre} ngày</span></button>`).join('')
+    : `<div class="hint">✓ Không có phiếu nào quá ${HAN_XL} ngày làm việc.</div>`;
+  $('tkNote').textContent = `Tính trên ${DS.length} phiếu gần nhất đã tải. Ngày làm việc không tính thứ Bảy, Chủ nhật (chưa trừ ngày lễ). Cột và mục Quá hạn xét mọi tháng, không chỉ tháng đang chọn. Phiếu "Cần bổ sung" đang chờ cư dân nên không tính quá hạn. Phí đã thu lấy theo ô "Phí thực thu" của phiếu gửi trong tháng.`;
 }
 
 function chiTiet(ct){
