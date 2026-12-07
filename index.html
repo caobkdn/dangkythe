@@ -98,6 +98,15 @@
   .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:8px 0;text-align:left}
   .kv span{color:var(--mu)}
   .kv b{white-space:pre-line;font-weight:600}
+  .cktt{border:1.5px solid var(--g);border-radius:14px;padding:14px;margin-top:16px;text-align:center;background:#fff}
+  .cktt h3{margin:0 0 4px;font-size:16px;color:var(--g)}
+  .cktt img{width:100%;max-width:260px;border-radius:10px;margin:8px auto 4px;display:block}
+  .cktt .amt{font-size:22px;font-weight:700;color:var(--amb)}
+  .cktt .nd{display:flex;gap:8px;align-items:center;justify-content:center;margin:8px 0;flex-wrap:wrap}
+  .cktt .nd code{font:700 15px ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:6px 10px}
+  .cktt .nd button{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+  .cktt ol{text-align:left;font-size:13.5px;color:#33435c;margin:8px 0 0;padding-left:20px}
+  .cktt .dl{display:inline-block;margin-top:6px;color:var(--g);font-weight:600;font-size:14px;text-decoration:none}
   .reply{background:#fffbe6;border:1px solid #f1e2a6;border-radius:10px;padding:11px 12px;font-size:14.5px;white-space:pre-wrap;margin-top:10px}
   .mine{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .mine button{border:1px solid var(--bd);background:#fff;border-radius:99px;padding:5px 10px;font:12.5px ui-monospace,Menlo,monospace;cursor:pointer}
@@ -280,6 +289,7 @@
         <button class="btn ghost" onclick="copyMa()" id="btnCopy">Sao chép mã</button>
         <button class="btn" onclick="tab('tra', lastMa)">Xem tình trạng</button>
       </div>
+      <div id="xCk"></div>
       <button class="btn ghost" style="margin-top:10px" onclick="moi()">Đăng ký việc khác</button>
     </div>
   </div>
@@ -553,8 +563,9 @@ function gui(){
   goiApi('guiPhieu', [d]).then(r=>{
     lastMa = r.ma; luuMine(r.ma);
     $('xMa').textContent = r.ma; $('xTt').textContent = r.tomTat.join('\n');
-    $('xTg').textContent = r.thoiGian; $('xPhi').textContent = r.phi ? tien(r.phi) + ' (BQLTN xác nhận khi nhận thẻ)' : 'Không mất phí';
+    $('xTg').textContent = r.thoiGian; $('xPhi').textContent = r.phi ? tien(r.phi) : 'Không mất phí';
     $('maTra').value = r.ma; $('sdtTra').value = sdt.slice(-4);
+    $('xCk').innerHTML = khungCK(d.toa, r.phi, r.ma);
     S.xong = true; show('viewXong'); window.scrollTo(0,0);
   }).catch(e=>{
     loi('errGui', String(e && e.message || e) || 'Gửi chưa được, vui lòng thử lại.');
@@ -569,6 +580,32 @@ function moi(){
   $('ltMat').classList.add('hide'); $('ltSo').textContent='1'; $('ltNguoi').innerHTML=''; veNguoi(); tinhPhi(); st('stNgung');
   veAnh(); veViec(); loi('errGui',''); show('viewGui'); window.scrollTo(0,0);
 }
+/* ---------------- chuyển khoản phí ----------------
+   Ảnh mã QR tài khoản nhận tiền của từng tòa (BQLTN cung cấp), đặt trong thư mục qr/ của repo.
+   Ảnh nào chưa có thì khung chuyển khoản tự ẩn. */
+const QR_CK = { W1:'qr/W1.png', W2:'qr/W2-W3.png', W3:'qr/W2-W3.png', W4:'qr/W4.png' };
+function khungCK(toa, phi, ma){
+  const anh = QR_CK[toa];
+  if (!anh || !phi) return '';
+  const id = 'ck' + Math.random().toString(36).slice(2,8);
+  return `<div class="cktt" id="${id}">
+    <h3>Chuyển khoản phí làm thẻ</h3>
+    <div class="amt">${tien(phi)}</div>
+    <div class="hint">Phí dự kiến. Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
+    <img src="${anh}" alt="Mã QR chuyển khoản tòa ${esc(toa)}" onerror="document.getElementById('${id}').style.display='none'">
+    <a class="dl" href="${anh}" download="QR chuyen khoan ${esc(toa)}.png">⬇ Lưu ảnh mã QR</a>
+    <div class="nd"><span>Nội dung chuyển khoản:</span><code>${esc(ma)}</code><button type="button" onclick="chepND(this,'${esc(ma)}')">Sao chép</button></div>
+    <ol>
+      <li>Lưu ảnh mã QR (trên điện thoại: nhấn giữ ảnh → Lưu).</li>
+      <li>Mở ứng dụng ngân hàng → Quét QR → chọn ảnh vừa lưu.</li>
+      <li>Nhập số tiền <b>${tien(phi)}</b> và nội dung <b>${esc(ma)}</b> để BQLTN đối chiếu.</li>
+    </ol>
+  </div>`;
+}
+function chepND(b, t){
+  try { navigator.clipboard.writeText(t).then(()=>{ b.textContent='✓ Đã chép'; setTimeout(()=>b.textContent='Sao chép',1500); }, ()=>{}); } catch(_){}
+}
+
 function copyMa(){
   const t = $('xMa').textContent;
   const done = ()=>{ $('btnCopy').textContent='✓ Đã chép'; setTimeout(()=>$('btnCopy').textContent='Sao chép mã',1500); };
@@ -603,6 +640,7 @@ function traCuu(){
         ${r.phiThu!=='' && r.phiThu!=null ? `<span>Phí</span><b>${tien(r.phiThu)}</b>` : (r.phi ? `<span>Phí dự kiến</span><b>${tien(r.phi)}</b>` : '')}
         ${r.capNhat ? `<span>Cập nhật</span><b>${esc(r.capNhat)}</b>` : ''}
       </div>
+      ${(r.phiThu===''||r.phiThu==null) && r.tt!=='Từ chối' && r.tt!=='Hoàn thành' ? khungCK(r.toa, r.phi, r.ma) : ''}
       ${r.ph ? `<div class="reply"><b>Phản hồi của BQLTN:</b>\n${esc(r.ph)}</div>` : `<div class="hint" style="margin-top:8px">BQLTN chưa cập nhật phản hồi.</div>`}
     </div>`;
   }).catch(e=>{ $('kq').innerHTML=''; loi('errTra', String(e && e.message || e) || 'Chưa tra cứu được, vui lòng thử lại.'); });
