@@ -40,7 +40,9 @@ const LOAI_XE = ['Ô tô (đỗ trong nhà)', 'Ô tô (đỗ ngoài trời)', 'X
 
 const COT_PHIEU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Họ tên', 'Số điện thoại', 'Tư cách',
   'Việc cần làm', 'Tóm tắt', 'Phí dự kiến', 'Ảnh', 'Trạng thái', 'Phản hồi cho cư dân',
-  'Ghi chú nội bộ', 'Phí thực thu', 'Người xử lý', 'Cập nhật lúc', 'Chi tiết (JSON)'];
+  'Ghi chú nội bộ', 'Phí thực thu', 'Người xử lý', 'Cập nhật lúc', 'Chi tiết (JSON)',
+  'Hình thức thanh toán', 'Báo đã chuyển khoản', 'Ảnh biên lai'];
+const HTTT = ['Chuyển khoản', 'Tiền mặt tại VP CSKH'];
 const COT_XE = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Việc', 'Loại xe', 'Biển số', 'Thẻ gắn',
   'Ngày áp dụng', 'Ghi chú', 'Trạng thái'];
 const COT_NK = ['Thời gian', 'Mã phiếu', 'Người xử lý', 'Nội dung'];
@@ -68,7 +70,7 @@ const MAX_ANH = 4;
 
 /* ======================= CỔNG VÀO ======================= */
 
-const CONG_KHAI = { boot: boot, guiPhieu: guiPhieu, traCuu: traCuu,
+const CONG_KHAI = { boot: boot, guiPhieu: guiPhieu, traCuu: traCuu, baoDaCK: baoDaCK,
   qlDangNhap: qlDangNhap, qlDanhSach: qlDanhSach, qlCapNhat: qlCapNhat };
 
 function doPost(e) {
@@ -114,6 +116,9 @@ function taoSheet(ten, cot) {
   const ss = bangTinh();
   let s = ss.getSheetByName(ten);
   if (!s) s = ss.insertSheet(ten);
+  if (s.getLastRow() > 0 && s.getLastColumn() < cot.length) {   // thêm cột mới vào trang tính cũ
+    s.getRange(1, 1, 1, cot.length).setValues([cot]).setFontWeight('bold').setBackground('#eaf2fc');
+  }
   if (s.getLastRow() === 0) {
     s.appendRow(cot);
     s.getRange(1, 1, 1, cot.length).setFontWeight('bold').setBackground('#eaf2fc');
@@ -307,6 +312,9 @@ function guiPhieu(d) {
   const anh = (Array.isArray(d.anh) ? d.anh : []).slice(0, MAX_ANH);
   anh.forEach(a => { if (!/^data:image\/(jpeg|png);base64,/.test(a) || a.length > 2000000) loi('Ảnh không hợp lệ hoặc quá lớn.'); });
 
+  const httt = HTTT.indexOf(d.thanhToan) >= 0 ? d.thanhToan : '';
+  if (phi > 0 && !httt) loi('Vui lòng chọn hình thức thanh toán: chuyển khoản hoặc tiền mặt tại VP CSKH.');
+
   /* --- chống gửi dồn dập: tối đa 5 phiếu/giờ cho mỗi số điện thoại --- */
   const cache = CacheService.getScriptCache(), kSpam = 'spam_' + sdt;
   const dem = Number(cache.get(kSpam) || 0);
@@ -330,7 +338,8 @@ function guiPhieu(d) {
       'Số điện thoại': txt(sdt), 'Tư cách': txt(tuCach), 'Việc cần làm': viec.map(v => VIEC[v]).join(', '),
       'Tóm tắt': txt(tomTat), 'Phí dự kiến': phi, 'Ảnh': links.join('\n'), 'Trạng thái': 'Mới',
       'Phản hồi cho cư dân': '', 'Ghi chú nội bộ': '', 'Phí thực thu': '', 'Người xử lý': '', 'Cập nhật lúc': '',
-      'Chi tiết (JSON)': txt(JSON.stringify(ct))
+      'Chi tiết (JSON)': txt(JSON.stringify(ct)),
+      'Hình thức thanh toán': phi > 0 ? httt : '', 'Báo đã chuyển khoản': '', 'Ảnh biên lai': ''
     };
     sheet(SH.PHIEU).appendRow(COT_PHIEU.map(k => dong[k]));
     if (xe.length) {
@@ -344,11 +353,11 @@ function guiPhieu(d) {
   cache.put(kSpam, String(dem + 1), 3600);
 
   baoTelegram('🆕 Phiếu đăng ký mới ' + ma + '\n' + toa + '-' + can + ' · ' + ten + ' (' + tuCach + ')\n' +
-    tt.map(t => '• ' + t).join('\n') + (phi ? '\nPhí dự kiến: ' + tien(phi) : '') +
+    tt.map(t => '• ' + t).join('\n') + (phi ? '\nPhí dự kiến: ' + tien(phi) + ' · ' + httt : '') +
     (anh.length ? '\nẢnh: ' + anh.length : '') +
     (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(ma) : ''));
 
-  return { ma: ma, phi: phi, thoiGian: c['Thời gian xử lý'], tomTat: tt };
+  return { ma: ma, phi: phi, thoiGian: c['Thời gian xử lý'], tomTat: tt, httt: phi > 0 ? httt : '' };
 }
 
 function taoMa(toa, bay) {
@@ -363,7 +372,7 @@ function taoMa(toa, bay) {
 }
 
 /** Tra cứu cần đủ mã phiếu và 4 số cuối điện thoại, để người khác không xem được phiếu. */
-function traCuu(ma, sdt4) {
+function xacThucPhieu(ma, sdt4) {
   ma = chu(ma, 40).toUpperCase();
   sdt4 = String(sdt4 || '').replace(/\D/g, '');
   if (!ma || sdt4.length !== 4) throw new Error('Vui lòng nhập mã phiếu và 4 số cuối điện thoại.');
@@ -372,15 +381,50 @@ function traCuu(ma, sdt4) {
   const p = timPhieu(ma);
   if (!p || String(p.r['Số điện thoại']).replace(/\D/g, '').slice(-4) !== sdt4) {
     cache.put(kSai, String(Number(cache.get(kSai) || 0) + 1), 3600);
-    return { timThay: false };
+    return null;
   }
+  return p;
+}
+
+function traCuu(ma, sdt4) {
+  const p = xacThucPhieu(ma, sdt4);
+  if (!p) return { timThay: false };
   const r = p.r;
   return {
     timThay: true, ma: r['Mã phiếu'], tg: ngayGio(r['Thời gian gửi']), toa: r['Tòa'], can: r['Căn'],
     viec: r['Việc cần làm'], tomTat: r['Tóm tắt'], tt: r['Trạng thái'] || 'Mới',
     ph: r['Phản hồi cho cư dân'], phi: r['Phí dự kiến'], phiThu: r['Phí thực thu'],
-    capNhat: r['Cập nhật lúc'] ? ngayGio(r['Cập nhật lúc']) : ''
+    capNhat: r['Cập nhật lúc'] ? ngayGio(r['Cập nhật lúc']) : '',
+    httt: r['Hình thức thanh toán'] || '', baoCK: r['Báo đã chuyển khoản'] ? ngayGio(r['Báo đã chuyển khoản']) : ''
   };
+}
+
+/** Cư dân báo đã chuyển khoản (kèm ảnh biên lai nếu có), để BQLTN đối soát. */
+function baoDaCK(ma, sdt4, anh) {
+  const p = xacThucPhieu(ma, sdt4);
+  if (!p) throw new Error('Không tìm thấy phiếu. Kiểm tra lại mã phiếu và 4 số cuối điện thoại.');
+  const r = p.r, cache = CacheService.getScriptCache(), k = 'ck_' + r['Mã phiếu'];
+  if (r['Phí thực thu'] !== '' && r['Phí thực thu'] != null) return { ok: true, daThu: true };
+  if (cache.get(k)) throw new Error('Đã ghi nhận, vui lòng chờ BQLTN đối soát.');
+  if (anh && (!/^data:image\/(jpeg|png);base64,/.test(anh) || anh.length > 2000000)) throw new Error('Ảnh biên lai không hợp lệ hoặc quá lớn.');
+  const bay = new Date(), s = sheet(SH.PHIEU);
+  let link = '';
+  if (anh) {
+    const png = anh.indexOf('image/png') > 0;
+    link = thuMucAnh().createFile(Utilities.newBlob(Utilities.base64Decode(anh.split(',')[1]),
+      png ? 'image/png' : 'image/jpeg', r['Mã phiếu'] + '-bien-lai' + (png ? '.png' : '.jpg'))).getUrl();
+  }
+  s.getRange(p.dong, COT_PHIEU.indexOf('Hình thức thanh toán') + 1).setValue('Chuyển khoản');
+  s.getRange(p.dong, COT_PHIEU.indexOf('Báo đã chuyển khoản') + 1).setValue(bay);
+  if (link) s.getRange(p.dong, COT_PHIEU.indexOf('Ảnh biên lai') + 1).setValue(link);
+  sheet(SH.NK).appendRow([bay, r['Mã phiếu'], 'Cư dân', 'Báo đã chuyển khoản' + (link ? ' (có ảnh biên lai)' : '')]);
+  cache.put(k, '1', 300);
+  const c = cauHinh();
+  baoTelegram('💸 Cư dân báo ĐÃ CHUYỂN KHOẢN ' + r['Mã phiếu'] + '\n' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Họ tên'] +
+    '\nSố tiền: ' + tien(Number(r['Phí dự kiến']) || 0) + ' · nội dung: ' + r['Mã phiếu'] + (link ? '\nCó ảnh biên lai' : '') +
+    '\n→ Đối soát tài khoản rồi ghi "Phí thực thu" trên trang quản lý.' +
+    (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(r['Mã phiếu']) : ''));
+  return { ok: true, baoCK: ngayGio(bay) };
 }
 
 /* ======================= BAN QUẢN LÝ ======================= */
@@ -398,7 +442,7 @@ function kiemKhoa(key) {
 
 function qlDangNhap(key) {
   kiemKhoa(key);
-  return { tenBQL: cauHinh()['Tên BQL'], trangThai: TRANG_THAI, viec: VIEC, toaMo: dsToa() };
+  return { tenBQL: cauHinh()['Tên BQL'], trangThai: TRANG_THAI, viec: VIEC, toaMo: dsToa(), httt: HTTT };
 }
 
 function qlDanhSach(key) {
@@ -415,7 +459,9 @@ function qlDanhSach(key) {
       sdt: r['Số điện thoại'], tuCach: r['Tư cách'], viec: r['Việc cần làm'], tomTat: r['Tóm tắt'],
       phi: r['Phí dự kiến'], anh: String(r['Ảnh'] || '').split('\n').filter(Boolean), tt: r['Trạng thái'] || 'Mới',
       ph: r['Phản hồi cho cư dân'], gc: r['Ghi chú nội bộ'], phiThu: r['Phí thực thu'], nguoi: r['Người xử lý'],
-      capNhat: r['Cập nhật lúc'] ? ngayGio(r['Cập nhật lúc']) : '', ct: ct
+      capNhat: r['Cập nhật lúc'] ? ngayGio(r['Cập nhật lúc']) : '', ct: ct,
+      httt: r['Hình thức thanh toán'] || '', baoCK: r['Báo đã chuyển khoản'] ? ngayGio(r['Báo đã chuyển khoản']) : '',
+      bienLai: r['Ảnh biên lai'] || ''
     };
   }).reverse();
 }
@@ -433,6 +479,7 @@ function qlCapNhat(key, ma, u) {
     'Phí thực thu': u.phiThu === '' || u.phiThu == null ? '' : Math.max(0, Math.round(Number(u.phiThu) || 0)),
     'Người xử lý': txt(nguoi), 'Cập nhật lúc': new Date()
   };
+  if (HTTT.indexOf(u.httt) >= 0) moi['Hình thức thanh toán'] = u.httt;
   const s = sheet(SH.PHIEU);
   Object.keys(moi).forEach(k => s.getRange(p.dong, COT_PHIEU.indexOf(k) + 1).setValue(moi[k]));
   /* đồng bộ trạng thái sang trang tính Xe */
@@ -446,6 +493,7 @@ function qlCapNhat(key, ma, u) {
   if (String(u.ph || '') !== String(p.r['Phản hồi cho cư dân'] || '')) doi.push('Sửa phản hồi cho cư dân');
   if (String(u.gc || '') !== String(p.r['Ghi chú nội bộ'] || '')) doi.push('Sửa ghi chú nội bộ');
   if (String(moi['Phí thực thu']) !== String(p.r['Phí thực thu'])) doi.push('Phí thực thu: ' + moi['Phí thực thu']);
+  if (moi['Hình thức thanh toán'] && moi['Hình thức thanh toán'] !== p.r['Hình thức thanh toán']) doi.push('Hình thức thanh toán: ' + moi['Hình thức thanh toán']);
   sheet(SH.NK).appendRow([new Date(), p.r['Mã phiếu'], txt(nguoi), txt(doi.join('; ') || 'Lưu, không đổi')]);
   return { ok: true };
 }

@@ -11,6 +11,7 @@ function cellIn(v) {
 class Sheet {
   constructor(name) { this.name = name; this.rows = []; }
   getLastRow() { return this.rows.length; }
+  getLastColumn() { return this.rows.reduce((a, r) => Math.max(a, r.length), 0); }
   getMaxRows() { return 1000; }
   appendRow(r) { this.rows.push(r.map(cellIn)); }
   setFrozenRows() {}

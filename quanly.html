@@ -38,6 +38,9 @@
   .b-Mới{background:var(--redl);color:var(--red)} .b-Đã{background:var(--gl);color:var(--g)}
   .b-Đang{background:var(--ambl);color:var(--amb)} .b-Cần{background:#f3e8fd;color:#7b3fb0}
   .b-Hoàn{background:var(--okl);color:var(--ok)} .b-Từ{background:#eee;color:#555}
+  .pt{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;border:1px solid}
+  .pt-thu{color:var(--ok);border-color:#b9e2cb;background:var(--okl)} .pt-ds{color:#fff;background:var(--red);border-color:var(--red)}
+  .pt-ck{color:var(--g);border-color:#bcd3ee;background:#fff} .pt-tm{color:var(--amb);border-color:#efd3a1;background:var(--ambl)}
   .hide{display:none!important}
   .err{background:var(--redl);color:var(--red);border-radius:10px;padding:10px 12px;margin:10px 0}
   .hint{font-size:13px;color:var(--mu)}
@@ -48,7 +51,7 @@
   .panel .hd button{border:0;background:none;font-size:24px;cursor:pointer;color:var(--mu)}
   .panel .body{padding:0 12px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px}
-  .kv span{color:var(--mu)}
+  .kv > span{color:var(--mu)}
   .kv b{font-weight:600;white-space:pre-line;word-break:break-word}
   h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--g);margin:0 0 8px}
   .imgs{display:flex;gap:8px;flex-wrap:wrap}
@@ -141,6 +144,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = n => String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + 'đ';
 const bd = t => `<span class="bd b-${esc(String(t).split(' ')[0])}">${esc(t)}</span>`;
+/* trạng thái thanh toán của phiếu */
+function ttTT(p){
+  if (!Number(p.phi)) return null;
+  if (p.phiThu !== '' && p.phiThu != null) return ['✓ Đã thu', 'thu'];
+  if (p.tt === 'Từ chối') return null;
+  if (p.baoCK) return ['💸 Báo đã CK – cần đối soát', 'ds'];
+  if (p.httt === 'Tiền mặt tại VP CSKH') return ['💵 Tiền mặt – chờ thu', 'tm'];
+  return ['💳 Chờ chuyển khoản', 'ck'];
+}
+const ptBadge = p => { const t = ttTT(p); return t ? `<span class="pt pt-${t[1]}">${t[0]}</span>` : ''; };
 let KEY = '', CFG = null, DS = [], LOC_TT = 'Chưa xong';
 const MAU = [
   'BQLTN đã tiếp nhận, sẽ liên hệ anh/chị trong thời gian sớm nhất.',
@@ -148,6 +161,8 @@ const MAU = [
   'Đã gắn xe vào thẻ. Anh/chị vui lòng quẹt thử ở barie, nếu chưa được xin báo lại BQLTN.',
   'Đã ngừng gửi xe theo đăng ký.',
   'Đã hủy thẻ theo đăng ký.',
+  'BQLTN đã nhận được chuyển khoản. Cảm ơn anh/chị.',
+  'BQLTN chưa nhận được chuyển khoản, anh/chị vui lòng kiểm tra lại hoặc liên hệ VP CSKH.',
   'Phiếu cần bổ sung: '
 ];
 
@@ -186,13 +201,14 @@ function ve(){
   });
   qua.forEach(p=>dem[p.tt] = (dem[p.tt]||0)+1);
   const xong = t => t === 'Hoàn thành' || t === 'Từ chối';
-  const nhom = ['Chưa xong'].concat(CFG.trangThai).concat(['Tất cả']);
-  const so = t => t==='Tất cả' ? qua.length : t==='Chưa xong' ? qua.filter(p=>!xong(p.tt)).length : (dem[t]||0);
+  const canDS = p => (ttTT(p)||[])[1] === 'ds';
+  const nhom = ['Chưa xong'].concat(CFG.trangThai).concat(['💸 Cần đối soát CK', 'Tất cả']);
+  const so = t => t==='Tất cả' ? qua.length : t==='Chưa xong' ? qua.filter(p=>!xong(p.tt)).length : t==='💸 Cần đối soát CK' ? qua.filter(canDS).length : (dem[t]||0);
   $('fTT').innerHTML = nhom.map(t=>`<button class="${t===LOC_TT?'on':''}" onclick="LOC_TT='${t}';ve()">${t} (${so(t)})</button>`).join('');
-  const hien = qua.filter(p=> LOC_TT==='Tất cả' || (LOC_TT==='Chưa xong' ? !xong(p.tt) : p.tt===LOC_TT));
+  const hien = qua.filter(p=> LOC_TT==='Tất cả' || (LOC_TT==='Chưa xong' ? !xong(p.tt) : LOC_TT==='💸 Cần đối soát CK' ? canDS(p) : p.tt===LOC_TT));
   $('stat').textContent = `Hiển thị ${hien.length} phiếu · tải ${DS.length} phiếu gần nhất`;
   $('list').innerHTML = hien.length ? hien.map(p=>`<button class="it" onclick="mo('${esc(p.ma)}')">
-      <div class="r1"><span class="ma">${esc(p.ma)}</span>${bd(p.tt)}<span class="tm">${esc(p.tg)}</span></div>
+      <div class="r1"><span class="ma">${esc(p.ma)}</span>${bd(p.tt)}${ptBadge(p)}<span class="tm">${esc(p.tg)}</span></div>
       <div class="r2"><b>${esc(p.toa)}-${esc(p.can)}</b> · ${esc(p.ten)} · ${esc(p.viec)}</div>
       <div class="r3">${esc(p.tomTat)}</div></button>`).join('') : '<div class="card hint">Không có phiếu nào.</div>';
 }
@@ -240,6 +256,8 @@ function thongKe(){
     ['⚠ Quá hạn', tre.length, `chưa xong sau ${HAN_XL} ngày làm việc (mọi tháng)`, tre.length ? 'warn' : ''],
     ['Hoàn thành', dem(p=>p.tt==='Hoàn thành'), dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' phiếu từ chối' : ''],
     ['Thời gian xử lý TB', tb==null ? '–' : tb.toFixed(1).replace('.',','), 'ngày làm việc, phiếu hoàn thành'],
+    ['💸 Cần đối soát CK', tat.filter(p=>(ttTT(p)||[])[1]==='ds').length, 'cư dân báo đã chuyển khoản (mọi tháng)', tat.some(p=>(ttTT(p)||[])[1]==='ds') ? 'warn' : ''],
+    ['💵 Tiền mặt chờ thu', tat.filter(p=>(ttTT(p)||[])[1]==='tm').length, tien(tat.filter(p=>(ttTT(p)||[])[1]==='tm').reduce((a,p)=>a+p._phi,0)) + ' (mọi tháng)'],
     ['Phí đã thu', tien(tong(ps,'_thu')), chuaThu.length ? `${chuaThu.length} phiếu chưa ghi phí, dự kiến ${tien(tong(chuaThu,'_phi'))}` : '']
   ].map(t=>`<div class="tile ${t[3]||''}"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
 
@@ -282,6 +300,9 @@ function mo(ma){
       <span>Tư cách</span><b>${esc(p.tuCach)}</b>
       <span>Gửi lúc</span><b>${esc(p.tg)}</b>
       ${p.phi ? `<span>Phí dự kiến</span><b>${tien(p.phi)}</b>` : ''}
+      ${p.phi ? `<span>Thanh toán</span><b>${esc(p.httt || 'Chưa chọn')} ${ptBadge(p)}</b>` : ''}
+      ${p.baoCK ? `<span>Báo đã CK</span><b>${esc(p.baoCK)} · nội dung CK: ${esc(p.ma)}</b>` : ''}
+      ${p.bienLai ? `<span>Biên lai</span><b><a href="${esc(p.bienLai)}" target="_blank" rel="noopener">Xem ảnh biên lai ↗</a></b>` : ''}
       ${p.capNhat ? `<span>Cập nhật</span><b>${esc(p.capNhat)} · ${esc(p.nguoi)}</b>` : ''}
     </div></div>
     ${chiTiet(p.ct||{})}
@@ -291,6 +312,8 @@ function mo(ma){
         <div><label style="margin-top:0">Trạng thái</label><select id="uTT">${CFG.trangThai.map(t=>`<option ${t===p.tt?'selected':''}>${t}</option>`).join('')}</select></div>
         <div><label style="margin-top:0">Phí thực thu (đ)</label><input type="number" id="uPhi" min="0" step="1000" value="${p.phiThu===''||p.phiThu==null?'':esc(p.phiThu)}" placeholder="${p.phi||0}"></div>
       </div>
+      ${p.phi ? `<label>Hình thức thanh toán</label><select id="uHT"><option value="">– Giữ nguyên –</option>${(CFG.httt||[]).map(h=>`<option ${h===p.httt?'selected':''}>${esc(h)}</option>`).join('')}</select>
+      <div class="hint" style="margin-top:4px">Đối soát xong (tài khoản đã nhận tiền, hoặc đã thu tiền mặt) thì ghi <b>Phí thực thu</b> để đánh dấu đã thu.</div>` : ''}
       <label>Phản hồi cho cư dân <span class="hint">(cư dân xem được khi tra cứu)</span></label>
       <textarea id="uPh">${esc(p.ph)}</textarea>
       <div class="tpl">${MAU.map((m,i)=>`<button type="button" onclick="mau(${i})">${esc(m.length>34?m.slice(0,32)+'…':m)}</button>`).join('')}</div>
@@ -306,7 +329,7 @@ function mo(ma){
 function mau(i){ const t = $('uPh'); t.value = t.value ? t.value + '\n' + MAU[i] : MAU[i]; t.focus(); }
 function dong(){ $('modal').classList.add('hide'); }
 function luu(ma){
-  const u = { tt:$('uTT').value, ph:$('uPh').value, gc:$('uGc').value, phiThu:$('uPhi').value, nguoi:$('uNguoi').value.trim() };
+  const u = { tt:$('uTT').value, ph:$('uPh').value, gc:$('uGc').value, phiThu:$('uPhi').value, nguoi:$('uNguoi').value.trim(), httt: $('uHT') ? $('uHT').value : '' };
   if (!u.nguoi) return loi('errU','Vui lòng ghi tên người xử lý.');
   try { localStorage.setItem('ql_nguoi', u.nguoi); } catch(_){}
   $('btnLuu').disabled = true; $('btnLuu').textContent = 'Đang lưu…';

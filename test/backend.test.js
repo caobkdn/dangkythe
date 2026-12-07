@@ -56,7 +56,7 @@ t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + �
     lamThe: { lyDo: 'Làm thẻ lần đầu', soThe: 2, nguoiDung: ['An', 'Bình'], ganXeCu: false },
     guiXe: [{ loai: 'Xe máy', bien: '75b1-678.90', the: 'Thẻ mới', ghiChu: 'màu đỏ' },
             { loai: 'Xe đạp', bien: 'Xe đạp xanh', the: 'Thẻ mới', ghiChu: '' }],
-    anh: ['data:image/jpeg;base64,' + Buffer.from('anh').toString('base64')]
+    anh: ['data:image/jpeg;base64,' + Buffer.from('anh').toString('base64')], thanhToan: 'Chuyển khoản'
   });
   const r = post(env, 'guiPhieu', [d]);
   assert(r.ok, r.error);
@@ -169,11 +169,41 @@ t('phí ô tô trong nhà: W2, W3 700.000đ; W1, W4 1.000.000đ', () => {
   assert.strictEqual(b.phiXe.W3['Ô tô (đỗ trong nhà)'], 700000);
   assert.strictEqual(b.phiXe.W4['Xe máy điện / xe đạp điện'], 120000);
   const e4 = makeEnv(); e4.caiDat();
-  const d = { toa: 'W2', can: '0801', ten: 'Trần Văn B', sdt: '0933000111', tuCach: 'Người thuê', camKet: [true, true, true],
+  const d = { toa: 'W2', can: '0801', ten: 'Trần Văn B', sdt: '0933000111', tuCach: 'Người thuê', camKet: [true, true, true], thanhToan: 'Tiền mặt tại VP CSKH',
     viec: ['GUI_XE'], guiXe: [{ loai: 'Ô tô (đỗ trong nhà)', bien: '75A-111.11', the: 'W2.1' }, { loai: 'Ô tô (đỗ ngoài trời)', bien: '75A-222.22', the: 'W2.1' }] };
   const r = post(e4, 'guiPhieu', [d]); assert(r.ok, r.error);
   assert.strictEqual(r.data.phi, 700000 + 500000);
   assert(/700\.000đ\/tháng/.test(r.data.tomTat[0]), r.data.tomTat[0]);
+});
+
+t('thanh toán: bắt chọn hình thức khi có phí; cư dân báo đã chuyển khoản; BQLTN thấy để đối soát', () => {
+  const e5 = makeEnv(); e5.caiDat(); e5._props.TELEGRAM_TOKEN = 'TK'; e5._props.TELEGRAM_CHAT_ID = '-1'; e5._props.ADMIN_KEY = 'k12345678';
+  const d = { toa: 'W1', can: '0305', ten: 'Lê Thị C', sdt: '0955000222', tuCach: 'Chủ sở hữu', camKet: [true, true, true],
+    viec: ['LAM_THE'], lamThe: { lyDo: 'Làm thêm thẻ', soThe: 1 } };
+  assert(/hình thức thanh toán/.test(post(e5, 'guiPhieu', [d]).error));
+  d.thanhToan = 'Chuyển khoản';
+  const r = post(e5, 'guiPhieu', [d]); assert(r.ok, r.error); assert.strictEqual(r.data.httt, 'Chuyển khoản');
+  assert(/Chuyển khoản/.test(e5._fetches.slice(-1)[0].o.payload.text));
+  assert(/Không tìm thấy/.test(post(e5, 'baoDaCK', [r.data.ma, '0000']).error));
+  const b = post(e5, 'baoDaCK', [r.data.ma, '0222', 'data:image/jpeg;base64,' + Buffer.from('bl').toString('base64')]);
+  assert(b.ok, b.error);
+  assert(/ĐÃ CHUYỂN KHOẢN/.test(e5._fetches.slice(-1)[0].o.payload.text));
+  assert(/Đã ghi nhận/.test(post(e5, 'baoDaCK', [r.data.ma, '0222']).error), 'chống bấm lặp');
+  assert(post(e5, 'traCuu', [r.data.ma, '0222']).data.baoCK);
+  const ql = post(e5, 'qlDanhSach', ['k12345678']).data[0];
+  assert.strictEqual(ql.httt, 'Chuyển khoản'); assert(ql.baoCK); assert(/bien-lai/.test(ql.bienLai));
+  assert(post(e5, 'qlCapNhat', ['k12345678', r.data.ma, { tt: 'Đang xử lý', phiThu: 100000, nguoi: 'Lan', httt: 'Tiền mặt tại VP CSKH' }]).ok);
+  assert.strictEqual(post(e5, 'traCuu', [r.data.ma, '0222']).data.httt, 'Tiền mặt tại VP CSKH');
+  assert(post(e5, 'baoDaCK', [r.data.ma, '0222']).data.daThu, 'đã thu thì không cần báo nữa');
+  // phiếu không có phí thì không bắt chọn
+  assert(post(e5, 'guiPhieu', [Object.assign({}, d, { thanhToan: '', viec: ['GAN_XE'], ganXe: { maThe: 'W1.2', bien: ['75A-1'] } })]).ok);
+});
+
+t('trang tính Phiếu cũ được thêm cột thanh toán khi chạy lại caiDat', () => {
+  const e6 = makeEnv(); e6.caiDat();
+  const s6 = e6._sheets['Phiếu']; s6.rows[0] = s6.rows[0].slice(0, 18);   // giả lập tiêu đề cũ 18 cột
+  e6.caiDat();
+  assert.strictEqual(s6.rows[0].length, 21); assert.strictEqual(s6.rows[0][18], 'Hình thức thanh toán');
 });
 
 console.log(`\n${pass} bài kiểm tra đạt`);

@@ -108,6 +108,13 @@
   .cktt ol{text-align:left;font-size:13.5px;color:#33435c;margin:8px 0 0;padding-left:20px}
   .cktt .mini{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:6px;padding:1px 6px;font:inherit;font-size:12px;cursor:pointer;margin-left:4px}
   .cktt .dl{display:inline-block;margin-top:6px;color:var(--g);font-weight:600;font-size:14px;text-decoration:none}
+  .pay{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pay button{font:inherit;text-align:left;border:1.5px solid var(--bd);background:#fff;border-radius:12px;padding:11px 12px;cursor:pointer;color:var(--tx)}
+  .pay b{display:block;font-size:14.5px}
+  .pay small{display:block;color:var(--mu);font-size:12.5px;line-height:1.3;margin-top:2px}
+  .tm{border:1.5px solid var(--amb);background:var(--ambl);border-radius:14px;padding:14px;margin-top:16px;text-align:center}
+  .tm h3{margin:0 0 4px;font-size:16px;color:var(--amb)}
+  .daCK{background:var(--gl);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;color:#1d4677}
   .reply{background:#fffbe6;border:1px solid #f1e2a6;border-radius:10px;padding:11px 12px;font-size:14.5px;white-space:pre-wrap;margin-top:10px}
   .mine{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .mine button{border:1px solid var(--bd);background:#fff;border-radius:99px;padding:5px 10px;font:12.5px ui-monospace,Menlo,monospace;cursor:pointer}
@@ -254,6 +261,15 @@
       <input type="text" id="nxGc" maxlength="300">
     </div>
 
+    <div class="card hide" id="cTT">
+      <h2>Thanh toán</h2>
+      <div class="fee" style="margin:0 0 12px"><span>Tổng phí dự kiến</span><b id="ttTong">0đ</b></div>
+      <div class="pay" id="ttChon">
+        <button type="button" data-v="Chuyển khoản"><b>💳 Chuyển khoản</b><small>Hiện mã QR ngay sau khi gửi phiếu</small></button>
+        <button type="button" data-v="Tiền mặt tại VP CSKH"><b>💵 Tiền mặt</b><small>Nộp tại VP CSKH khi đến nhận thẻ</small></button>
+      </div>
+    </div>
+
     <div class="card">
       <h2>3 · Ảnh giấy tờ <small>(không bắt buộc, tối đa 4)</small></h2>
       <div class="hint" style="margin:0 0 8px">Ví dụ: giấy đăng ký xe, giấy ủy quyền, thẻ bị hỏng. Chỉ BQLTN xem được.</div>
@@ -388,6 +404,9 @@ function init(){
     `Thời gian xử lý: ${B.thoiGian}.`
   ].filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('');
 
+  $('ttChon').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    S.httt = b.dataset.v; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.toggle('on-sel', x===b));
+  });
   $('file').onchange = themAnh;
   $('maTra').addEventListener('keydown', e=>{ if(e.key==='Enter') $('sdtTra').focus(); });
   $('sdtTra').addEventListener('keydown', e=>{ if(e.key==='Enter') traCuu(); });
@@ -424,6 +443,18 @@ function veViec(){
   THU_TU.forEach(k=>$('c'+k).classList.toggle('hide', S.viec.indexOf(k)<0));
   $('htXeNote').classList.toggle('hide', S.htXe!=='Có' || S.viec.indexOf('NGUNG_XE')>=0);
   veXe();
+  capNhatTT();
+}
+/* tổng phí dự kiến và hình thức thanh toán */
+function tongPhi(){
+  const v = k => S.viec.indexOf(k) >= 0;
+  const xe = Array.from(document.querySelectorAll('#xeList .xLoai')).map(x=>x.value).filter(Boolean).reduce((a,l)=>a+phiXeToa(l),0);
+  return (v('LAM_THE') ? S.so * B.phiThe : 0) + (v('GUI_XE') ? xe : 0);
+}
+function capNhatTT(){
+  const t = tongPhi();
+  $('cTT').classList.toggle('hide', !t);
+  $('ttTong').textContent = tien(t);
 }
 
 /* làm thẻ */
@@ -437,6 +468,7 @@ function tinhPhi(){
   const phi = S.so * B.phiThe;   // đồng giá mọi thẻ
   $('ltPhi').textContent = tien(phi);
   $('ltPhiNote').textContent = '(' + tien(B.phiThe) + '/thẻ)';
+  if ($('cTT')) capNhatTT();
   return phi;
 }
 
@@ -488,6 +520,7 @@ function tinhPhiXe(){
   $('xePhi').textContent = tien(tong);
   const n = new Date(), cuoi = new Date(n.getFullYear(), n.getMonth()+1, 0);
   $('xeThang').textContent = `(tháng ${n.getMonth()+1}/${n.getFullYear()}, hiệu lực đến hết ${cuoi.getDate()}/${n.getMonth()+1})`;
+  capNhatTT();
   return tong;
 }
 
@@ -568,12 +601,13 @@ function gui(){
   else if (v('DOI_XE') && $('dxNd').value.trim().length < 5) m = 'Thay đổi thông tin xe: vui lòng ghi rõ cần thay đổi gì.';
   else if (v('NGUNG_XE') && !dong('nxBien').length) m = 'Ngừng gửi xe: vui lòng ghi biển số.';
   else if (v('NGUNG_XE') && !$('nxNgay').value) m = 'Ngừng gửi xe: vui lòng chọn ngày ngừng gửi.';
+  else if (tongPhi() > 0 && !S.httt) m = 'Vui lòng chọn hình thức thanh toán: chuyển khoản hoặc tiền mặt tại VP CSKH.';
   else if (cam.some(c=>!c)) m = 'Vui lòng tích đủ 3 ô xác nhận ở mục 4.';
   loi('errGui', m); if (m) return;
 
   const d = {
     toa:S.toa, can:canDung(), ten:ten, sdt:sdt, tuCach:S.tc, tuCachKhac:$('tcKhac').value.trim(),
-    viec:S.viec.slice(), camKet:cam, anh:S.anh,
+    viec:S.viec.slice(), camKet:cam, anh:S.anh, thanhToan:S.httt || '',
     lamThe: v('LAM_THE') ? { lyDo:S.lyDo, soThe:S.so, nguoiDung:Array.from(document.querySelectorAll('#ltNguoi input')).map(x=>x.value.trim()),
       ganXeCu:$('ltGanCu').checked, xeCu:dong('ltCu') } : null,
     ganXe: v('GAN_XE') ? { maThe:$('gxThe').value, bien:dong('gxBien'), ghiChu:$('gxGc').value } : null,
@@ -588,14 +622,14 @@ function gui(){
     $('xMa').textContent = r.ma; $('xTt').textContent = r.tomTat.join('\n');
     $('xTg').textContent = r.thoiGian; $('xPhi').textContent = r.phi ? tien(r.phi) : 'Không mất phí';
     $('maTra').value = r.ma; $('sdtTra').value = sdt.slice(-4);
-    $('xCk').innerHTML = khungCK(d.toa, r.phi, r.ma);
+    $('xCk').innerHTML = khungTT({ toa:d.toa, phi:r.phi, ma:r.ma, httt:r.httt }, sdt.slice(-4));
     S.xong = true; show('viewXong'); window.scrollTo(0,0);
   }).catch(e=>{
     loi('errGui', String(e && e.message || e) || 'Gửi chưa được, vui lòng thử lại.');
   }).finally(()=>{ S.sending = false; $('btnGui').disabled = false; $('btnGui').textContent = 'Gửi đăng ký'; });
 }
 function moi(){
-  S.xong = false; S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[];
+  S.xong = false; S.httt = ''; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.remove('on-sel')); S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[];
   ['ltCu','gxThe','gxBien','gxGc','htThe','htKhac','htNgay','dxBien','dxNd','nxBien','nxThe','nxNgay','nxGc'].forEach(id=>$(id).value='');
   $('htLyDo').value=''; $('htKhac').classList.add('hide'); $('ltGanCu').checked=false; $('ltCuBox').classList.add('hide');
   document.querySelectorAll('.cam').forEach(c=>c.checked=false);
@@ -659,6 +693,57 @@ function khungCK(toa, phi, ma){
     </ol>
   </div>`;
 }
+/** Khối thanh toán: chuyển khoản (mã QR + nút "Tôi đã chuyển khoản") hoặc tiền mặt tại VP CSKH. */
+function khungTT(r, s4){
+  const phi = Number(r.phi) || 0;
+  if (!phi) return '';
+  if (r.phiThu !== '' && r.phiThu != null && r.phiThu !== undefined) return `<div class="daCK">✓ BQLTN đã ghi nhận thanh toán ${tien(r.phiThu)}.</div>`;
+  if (r.httt === 'Tiền mặt tại VP CSKH' && !r._doiCK) {
+    const id = 'tm' + Math.random().toString(36).slice(2,8); TT_DATA[id] = r;
+    return `<div class="tm" id="${id}"><h3>💵 Thanh toán tiền mặt</h3>
+      <div class="cktt" style="border:0;padding:0;background:none;margin:0"><div class="amt">${tien(phi)}</div></div>
+      <div class="hint" style="color:#5b4a1e">Nộp tại <b>VP CSKH</b> khi đến nhận thẻ. Vui lòng mang theo mã phiếu <b>${esc(r.ma)}</b>.</div>
+      <a href="#" class="dl" onclick="doiCK('${id}','${s4}');return false">Muốn chuyển khoản? Hiện mã QR</a>
+    </div>`;
+  }
+  const qr = khungCK(r.toa, phi, r.ma);
+  if (!qr) return '';
+  const id = 'bc' + Math.random().toString(36).slice(2,8);
+  const nut = r.baoCK
+    ? `<div class="daCK">✓ Anh/chị đã báo chuyển khoản lúc ${esc(r.baoCK)}. BQLTN sẽ đối soát và xác nhận.</div>`
+    : `<div id="${id}" style="margin-top:12px">
+        <label class="l" style="text-align:left">Ảnh biên lai chuyển khoản <span class="opt">(không bắt buộc)</span></label>
+        <input type="file" id="${id}f" accept="image/*" style="width:100%;font-size:14px">
+        <button type="button" class="btn" style="margin-top:10px" onclick="baoCK('${id}','${esc(r.ma)}','${s4}')">✅ Tôi đã chuyển khoản</button>
+        <div class="hint">Bấm sau khi chuyển khoản xong để BQLTN đối soát.</div>
+        <div class="err hide" id="${id}e"></div>
+      </div>`;
+  return qr.replace(/<\/div>\s*$/, nut + '</div>');
+}
+const TT_DATA = {};
+function ttNhan(r){
+  if (r.phiThu !== '' && r.phiThu != null) return '✓ Đã thu';
+  if (r.baoCK) return 'Đã báo chuyển khoản, chờ BQLTN đối soát';
+  if (r.httt === 'Tiền mặt tại VP CSKH') return 'Tiền mặt tại VP CSKH (chưa nộp)';
+  return 'Chờ chuyển khoản';
+}
+function doiCK(id, s4){
+  const r = Object.assign({}, TT_DATA[id], { _doiCK: true });
+  $(id).outerHTML = khungTT(r, s4);
+}
+async function baoCK(id, ma, s4){
+  const box = $(id), btn = box.querySelector('button'), f = $(id + 'f').files[0];
+  btn.disabled = true; btn.textContent = 'Đang gửi…';
+  try {
+    const anh = f ? await nenAnh(f) : '';
+    const r = await goiApi('baoDaCK', [ma, s4, anh]);
+    box.outerHTML = r.daThu ? '<div class="daCK">✓ BQLTN đã ghi nhận thanh toán của phiếu này.</div>'
+      : `<div class="daCK">✓ Đã báo BQLTN lúc ${esc(r.baoCK)}. BQLTN sẽ đối soát tài khoản và xác nhận.</div>`;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '✅ Tôi đã chuyển khoản';
+    loi(id + 'e', String(e && e.message || e));
+  }
+}
 function chepND(b, t){
   try { navigator.clipboard.writeText(t).then(()=>{ b.textContent='✓ Đã chép'; setTimeout(()=>b.textContent='Sao chép',1500); }, ()=>{}); } catch(_){}
 }
@@ -695,9 +780,10 @@ function traCuu(){
         <span>Nội dung</span><b>${esc(r.tomTat)}</b>
         <span>Gửi lúc</span><b>${esc(r.tg)}</b>
         ${r.phiThu!=='' && r.phiThu!=null ? `<span>Phí</span><b>${tien(r.phiThu)}</b>` : (r.phi ? `<span>Phí dự kiến</span><b>${tien(r.phi)}</b>` : '')}
+        ${r.phi ? `<span>Thanh toán</span><b>${ttNhan(r)}</b>` : ''}
         ${r.capNhat ? `<span>Cập nhật</span><b>${esc(r.capNhat)}</b>` : ''}
       </div>
-      ${(r.phiThu===''||r.phiThu==null) && r.tt!=='Từ chối' && r.tt!=='Hoàn thành' ? khungCK(r.toa, r.phi, r.ma) : ''}
+      ${r.tt!=='Từ chối' ? khungTT(r, s4) : ''}
       ${r.ph ? `<div class="reply"><b>Phản hồi của BQLTN:</b>\n${esc(r.ph)}</div>` : `<div class="hint" style="margin-top:8px">BQLTN chưa cập nhật phản hồi.</div>`}
     </div>`;
   }).catch(e=>{ $('kq').innerHTML=''; loi('errTra', String(e && e.message || e) || 'Chưa tra cứu được, vui lòng thử lại.'); });
