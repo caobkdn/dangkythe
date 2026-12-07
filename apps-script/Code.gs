@@ -153,8 +153,10 @@ function dsCan() {
   return out;
 }
 
+/** Chuẩn hóa số căn: bỏ tiền tố tòa, bỏ dấu; căn tầng 1–9 ghi thiếu số 0 đầu (102) được hiểu là 0102. */
 function chuanCan(v) {
-  return String(v || '').toUpperCase().replace(/\s/g, '').replace(/^W\d[-.]?/, '').replace(/[^0-9A-Z]/g, '');
+  const c = String(v || '').toUpperCase().replace(/\s/g, '').replace(/^W\d[-.]?/, '').replace(/[^0-9A-Z]/g, '');
+  return /^\d{3}$/.test(c) ? '0' + c : c;
 }
 
 function thuMucAnh() {

@@ -142,11 +142,11 @@
         </div>
         <div style="flex:1.3">
           <label class="l first" for="can">Số căn hộ</label>
-          <input type="text" id="can" list="dsCan" placeholder="Ví dụ: 1205" autocomplete="off" autocapitalize="characters">
+          <input type="text" id="can" list="dsCan" placeholder="Ví dụ: 1205 hoặc 102" autocomplete="off" autocapitalize="characters">
           <datalist id="dsCan"></datalist>
         </div>
       </div>
-      <div class="hint">Ghi tầng + số căn theo biển trên cửa. Ví dụ căn W1.12.05 → ghi <b>1205</b>.</div>
+      <div class="hint">Ghi tầng + số căn theo biển trên cửa. Ví dụ căn W1.12.05 → ghi <b>1205</b>; căn W1.01.02 → ghi <b>0102</b> hoặc <b>102</b>.</div>
       <div class="st" id="stCan"></div>
 
       <label class="l" for="ten">Họ và tên</label>
@@ -382,7 +382,7 @@ function init(){
 
 /* ---------------- căn hộ ---------------- */
 function napCan(){ $('dsCan').innerHTML = (B.can[S.toa]||[]).map(c=>`<option value="${c}">`).join(''); }
-function canChuan(){ return $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); }
+function canChuan(){ const c = $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); return /^\d{3}$/.test(c) ? '0' + c : c; }
 function canDung(){
   const c = canChuan(), ds = B.can[S.toa] || [];
   if (!c) return '';

@@ -153,4 +153,13 @@ t('tòa chưa có danh sách căn: nhận đúng dạng, chặn sai dạng', () 
   assert(/chưa đúng dạng/.test(post(e2, 'guiPhieu', [d]).error));
 });
 
+t('căn tầng 1–9 ghi thiếu số 0 (205) được hiểu là 0205', () => {
+  const d = Object.assign(coBan(), { can: '205', sdt: '0977000111', viec: ['GAN_XE'], ganXe: { maThe: 'W1.1', bien: ['75A-1'] } });
+  const r = post(env, 'guiPhieu', [d]); assert(r.ok, r.error);
+  assert.strictEqual(env._sheets['Phiếu'].rows.slice(-1)[0][3], '0205');
+  const e3 = makeEnv(); e3.caiDat(); e3._sheets['Căn hộ'].appendRow(['W1', 102]);   // BQLTN gõ 102 dạng số
+  assert.deepStrictEqual(post(e3, 'boot', []).data.can.W1, ['0102']);
+  assert(post(e3, 'guiPhieu', [Object.assign({}, d, { can: 'W1.01.02' })]).ok);
+});
+
 console.log(`\n${pass} bài kiểm tra đạt`);
