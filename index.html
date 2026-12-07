@@ -153,7 +153,7 @@
       <input type="text" id="ten" autocomplete="name" maxlength="60" placeholder="Ghi đầy đủ như trên căn cước">
       <label class="l" for="sdt">Số điện thoại</label>
       <input type="tel" id="sdt" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="Ví dụ: 0905123456">
-      <div class="hint">Dùng để BQL liên hệ và để tra cứu phiếu.</div>
+      <div class="hint">Dùng để BQLTN liên hệ và để tra cứu phiếu.</div>
 
       <label class="l">Anh/chị là</label>
       <div class="seg" id="tcSeg"></div>
@@ -171,7 +171,7 @@
       <h2>Làm thẻ cư dân</h2>
       <label class="l">Lý do</label>
       <div class="seg" id="ltLyDo"></div>
-      <div class="warnbox hide" id="ltMat"><div><b>Mất thẻ:</b> gọi ngay BQL để khóa thẻ cũ, tránh bị dùng trái phép.</div><a class="telLink" href="#">📞 Gọi</a></div>
+      <div class="warnbox hide" id="ltMat"><div><b>Mất thẻ:</b> gọi ngay BQLTN để khóa thẻ cũ, tránh bị dùng trái phép.</div><a class="telLink" href="#">📞 Gọi</a></div>
       <label class="l">Số thẻ cần làm</label>
       <div class="stepper"><button type="button" onclick="soThe(-1)">−</button><span id="ltSo">1</span><button type="button" onclick="soThe(1)">+</button></div>
       <label class="l">Người dùng thẻ <span class="opt">(không bắt buộc)</span></label>
@@ -245,7 +245,7 @@
 
     <div class="card">
       <h2>3 · Ảnh giấy tờ <small>(không bắt buộc, tối đa 4)</small></h2>
-      <div class="hint" style="margin:0 0 8px">Ví dụ: giấy đăng ký xe, giấy ủy quyền, thẻ bị hỏng. Chỉ BQL xem được.</div>
+      <div class="hint" style="margin:0 0 8px">Ví dụ: giấy đăng ký xe, giấy ủy quyền, thẻ bị hỏng. Chỉ BQLTN xem được.</div>
       <div class="photos" id="photos">
         <label class="addph" id="addPh"><b>+</b>Thêm ảnh<input type="file" id="file" accept="image/*" multiple hidden></label>
       </div>
@@ -255,7 +255,7 @@
       <h2>4 · Xác nhận</h2>
       <ul class="notes" id="notes"></ul>
       <label class="ck"><input type="checkbox" class="cam"><span>Tôi đã đọc và cam kết chấp hành Nội quy tòa nhà, nội quy bãi xe; dùng thẻ đúng mục đích, không cho mượn.</span></label>
-      <label class="ck"><input type="checkbox" class="cam"><span>Tôi đồng ý cho BQL thu thập và dùng họ tên, số điện thoại, biển số xe, ảnh giấy tờ để quản lý vận hành tòa nhà.</span></label>
+      <label class="ck"><input type="checkbox" class="cam"><span>Tôi đồng ý cho BQLTN thu thập và dùng họ tên, số điện thoại, biển số xe, ảnh giấy tờ để quản lý vận hành tòa nhà.</span></label>
       <label class="ck"><input type="checkbox" class="cam"><span>Thông tin tôi kê khai là đúng sự thật.</span></label>
     </div>
 
@@ -367,7 +367,7 @@ function init(){
 
   $('notes').innerHTML = [
     B.phiThe ? `Thẻ đầu tiên của mỗi căn miễn phí. Thẻ làm thêm hoặc làm lại do mất, hỏng: ${tien(B.phiThe)}/thẻ.` : '',
-    'Mất thẻ phải báo ngay cho BQL để khóa thẻ cũ. BQL không chịu trách nhiệm với rủi ro do báo chậm.',
+    'Mất thẻ phải báo ngay cho BQLTN để khóa thẻ cũ. BQLTN không chịu trách nhiệm với rủi ro do báo chậm.',
     B.baoTruoc ? `Ngừng gửi xe: báo trước ít nhất ${B.baoTruoc} ngày làm việc.` : '',
     'Xe đạp: tự trang bị khóa và khóa đúng vị trí theo hướng dẫn của bảo vệ.',
     `Thời gian xử lý: ${B.thoiGian}.`
@@ -469,7 +469,7 @@ function kiemNgayNgung(){
   const den = new Date(v + 'T00:00:00'), nay = new Date(); nay.setHours(0,0,0,0);
   if (den < nay) return st('stNgung','bad','Ngày ngừng gửi đã qua.');
   const n = ngayLamViec(nay, den);
-  n < B.baoTruoc ? st('stNgung','warn',`Mới báo trước ${n} ngày làm việc, quy định ít nhất ${B.baoTruoc} ngày. BQL sẽ liên hệ xác nhận ngày áp dụng.`) : st('stNgung','ok','✓ Đủ thời gian báo trước.');
+  n < B.baoTruoc ? st('stNgung','warn',`Mới báo trước ${n} ngày làm việc, quy định ít nhất ${B.baoTruoc} ngày. BQLTN sẽ liên hệ xác nhận ngày áp dụng.`) : st('stNgung','ok','✓ Đủ thời gian báo trước.');
 }
 
 /* ---------------- ảnh ---------------- */
@@ -553,7 +553,7 @@ function gui(){
   goiApi('guiPhieu', [d]).then(r=>{
     lastMa = r.ma; luuMine(r.ma);
     $('xMa').textContent = r.ma; $('xTt').textContent = r.tomTat.join('\n');
-    $('xTg').textContent = r.thoiGian; $('xPhi').textContent = r.phi ? tien(r.phi) + ' (BQL xác nhận khi nhận thẻ)' : 'Không mất phí';
+    $('xTg').textContent = r.thoiGian; $('xPhi').textContent = r.phi ? tien(r.phi) + ' (BQLTN xác nhận khi nhận thẻ)' : 'Không mất phí';
     $('maTra').value = r.ma; $('sdtTra').value = sdt.slice(-4);
     S.xong = true; show('viewXong'); window.scrollTo(0,0);
   }).catch(e=>{
@@ -603,7 +603,7 @@ function traCuu(){
         ${r.phiThu!=='' && r.phiThu!=null ? `<span>Phí</span><b>${tien(r.phiThu)}</b>` : (r.phi ? `<span>Phí dự kiến</span><b>${tien(r.phi)}</b>` : '')}
         ${r.capNhat ? `<span>Cập nhật</span><b>${esc(r.capNhat)}</b>` : ''}
       </div>
-      ${r.ph ? `<div class="reply"><b>Phản hồi của BQL:</b>\n${esc(r.ph)}</div>` : `<div class="hint" style="margin-top:8px">BQL chưa cập nhật phản hồi.</div>`}
+      ${r.ph ? `<div class="reply"><b>Phản hồi của BQLTN:</b>\n${esc(r.ph)}</div>` : `<div class="hint" style="margin-top:8px">BQLTN chưa cập nhật phản hồi.</div>`}
     </div>`;
   }).catch(e=>{ $('kq').innerHTML=''; loi('errTra', String(e && e.message || e) || 'Chưa tra cứu được, vui lòng thử lại.'); });
 }
@@ -628,7 +628,7 @@ function veMine(){
   }).catch(()=>{
     $('loading').innerHTML = 'Chưa tải được trang. Vui lòng kiểm tra mạng và thử lại.<br><br>' +
       '<button class="btn" style="max-width:220px" onclick="location.reload()">Tải lại</button>' +
-      '<p class="hint" style="margin-top:14px">Hotline BQL: <a href="tel:0369498968">036 94 98 968</a></p>';
+      '<p class="hint" style="margin-top:14px">Hotline BQLTN: <a href="tel:0369498968">036 94 98 968</a></p>';
   });
 })();
 </script>

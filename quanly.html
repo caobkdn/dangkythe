@@ -67,7 +67,7 @@
     <input type="password" id="key" autocomplete="current-password">
     <div id="errLogin" class="err hide"></div>
     <button class="btn" style="width:100%;margin-top:12px" onclick="dangNhap()">Đăng nhập</button>
-    <p class="hint">Mật khẩu là ADMIN_KEY đặt trong Apps Script. Chỉ cấp cho nhân viên BQL phụ trách.</p>
+    <p class="hint">Mật khẩu là ADMIN_KEY đặt trong Apps Script. Chỉ cấp cho nhân viên BQLTN phụ trách.</p>
   </div>
 
   <div id="vMain" class="hide">
@@ -105,9 +105,9 @@ const tien = n => String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.') 
 const bd = t => `<span class="bd b-${esc(String(t).split(' ')[0])}">${esc(t)}</span>`;
 let KEY = '', CFG = null, DS = [], LOC_TT = 'Chưa xong';
 const MAU = [
-  'BQL đã tiếp nhận, sẽ liên hệ anh/chị trong thời gian sớm nhất.',
-  'Thẻ đã làm xong. Mời anh/chị đến văn phòng BQL nhận thẻ trong giờ hành chính.',
-  'Đã gắn xe vào thẻ. Anh/chị vui lòng quẹt thử ở barie, nếu chưa được xin báo lại BQL.',
+  'BQLTN đã tiếp nhận, sẽ liên hệ anh/chị trong thời gian sớm nhất.',
+  'Thẻ đã làm xong. Mời anh/chị đến văn phòng BQLTN nhận thẻ trong giờ hành chính.',
+  'Đã gắn xe vào thẻ. Anh/chị vui lòng quẹt thử ở barie, nếu chưa được xin báo lại BQLTN.',
   'Đã ngừng gửi xe theo đăng ký.',
   'Đã hủy thẻ theo đăng ký.',
   'Phiếu cần bổ sung: '

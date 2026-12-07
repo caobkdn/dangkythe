@@ -12,7 +12,7 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 | Tệp | Dùng để |
 |---|---|
 | `index.html` | Trang cư dân: đăng ký và tra cứu phiếu |
-| `quanly.html` | Trang BQL: xem phiếu, đổi trạng thái, phản hồi cư dân (cần mật khẩu) |
+| `quanly.html` | Trang BQLTN: xem phiếu, đổi trạng thái, phản hồi cư dân (cần mật khẩu) |
 | `apps-script/Code.gs` | Máy chủ Google Apps Script, ghi dữ liệu vào Google Sheet |
 | `test/` | Bài kiểm tra máy chủ, chạy bằng `node test/backend.test.js` |
 
@@ -20,7 +20,7 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 
 - Cư dân: `https://caobkdn.github.io/dangkythe/`
 - Mở sẵn một tòa, dùng cho mã QR dán ở sảnh: `https://caobkdn.github.io/dangkythe/?toa=W1`
-- BQL: `https://caobkdn.github.io/dangkythe/quanly.html`
+- BQLTN: `https://caobkdn.github.io/dangkythe/quanly.html`
 
 ## Điểm khác so với Google Form
 
@@ -30,12 +30,12 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 - Bắt buộc tích đủ 3 ô xác nhận.
 - Ngừng gửi xe: trang cảnh báo nếu báo trước chưa đủ số ngày làm việc.
 - Cư dân tra cứu tiến độ bằng **mã phiếu và 4 số cuối điện thoại**, nên người khác không xem được phiếu.
-- Mỗi phiếu mới được báo vào nhóm Telegram của BQL.
-- Cư dân tải được tối đa 4 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQL.
+- Mỗi phiếu mới được báo vào nhóm Telegram của BQLTN.
+- Cư dân tải được tối đa 4 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQLTN.
 
 ## Triển khai Apps Script (làm một lần, khoảng 10 phút)
 
-1. Đăng nhập tài khoản Google của BQL. Tạo **Google Sheet mới**, đặt tên `Đăng ký thẻ cư dân West Sky`.
+1. Đăng nhập tài khoản Google của BQLTN. Tạo **Google Sheet mới**, đặt tên `Đăng ký thẻ cư dân West Sky`.
 2. Trong Sheet, mở **Tiện ích mở rộng → Apps Script**. Xóa code mẫu, dán toàn bộ nội dung `apps-script/Code.gs`, rồi bấm 💾 Lưu.
    Nếu tạo dự án Apps Script riêng, không mở từ Sheet, hãy dán ID của Sheet vào biến `SHEET_ID` ở đầu code. ID là đoạn nằm giữa `/d/` và `/edit` trong link Sheet.
 3. Trên thanh công cụ, chọn hàm `caiDat` rồi bấm **Chạy**. Khi Google hỏi quyền, chọn tài khoản rồi chọn **Nâng cao → Đi tới… (không an toàn) → Cho phép**. Code cần ba quyền: Sheet, Drive (lưu ảnh) và gọi web ra ngoài (Telegram).
@@ -53,7 +53,7 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 
 ### Báo Telegram (không bắt buộc)
 
-1. Tạo bot mới bằng @BotFather, rồi thêm bot vào nhóm Telegram của BQL.
+1. Tạo bot mới bằng @BotFather, rồi thêm bot vào nhóm Telegram của BQLTN.
    Có thể dùng lại bot CSKH. Tuy nhiên bot CSKH trả lời mọi tin trong nhóm hỏi đáp, nên nhóm nhận báo phiếu phải là một nhóm khác.
 2. Trong **Thuộc tính tập lệnh**, thêm hai dòng: `TELEGRAM_TOKEN` và `TELEGRAM_CHAT_ID` (mã nhóm, dạng `-100…`).
 3. Chạy hàm `thuTelegram` để kiểm tra.
@@ -83,10 +83,10 @@ Trạng thái phiếu gồm: Mới → Đã tiếp nhận → Đang xử lý →
 
 Phiếu thu họ tên, số điện thoại, biển số xe và ảnh giấy tờ, nên thuộc phạm vi Luật Bảo vệ dữ liệu cá nhân.
 
-- Chỉ chia sẻ Google Sheet và thư mục Drive ảnh cho nhân viên BQL phụ trách.
+- Chỉ chia sẻ Google Sheet và thư mục Drive ảnh cho nhân viên BQLTN phụ trách.
 - Mật khẩu trang quản lý chỉ cấp cho người xử lý phiếu. Khi đổi người, đổi luôn `ADMIN_KEY`.
 - Repo để công khai được, vì trong repo không có dữ liệu cư dân và không có mật khẩu.
 - Máy chủ ghi mọi ô dưới dạng chữ, nên không ai chèn được công thức vào Sheet.
 - Máy chủ chặn gửi dồn dập: tối đa 5 phiếu mỗi giờ cho một số điện thoại.
 - Máy chủ khóa tạm khi nhập sai nhiều lần ở trang tra cứu và trang quản lý.
-- BQL nên quy định thời hạn lưu phiếu và ảnh, ví dụ xóa ảnh giấy tờ sau khi hủy thẻ hoặc ngừng gửi xe.
+- BQLTN nên quy định thời hạn lưu phiếu và ảnh, ví dụ xóa ảnh giấy tờ sau khi hủy thẻ hoặc ngừng gửi xe.
