@@ -106,6 +106,7 @@
   .cktt .nd code{font:700 15px ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:6px 10px}
   .cktt .nd button{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
   .cktt ol{text-align:left;font-size:13.5px;color:#33435c;margin:8px 0 0;padding-left:20px}
+  .cktt .mini{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:6px;padding:1px 6px;font:inherit;font-size:12px;cursor:pointer;margin-left:4px}
   .cktt .dl{display:inline-block;margin-top:6px;color:var(--g);font-weight:600;font-size:14px;text-decoration:none}
   .reply{background:#fffbe6;border:1px solid #f1e2a6;border-radius:10px;padding:11px 12px;font-size:14.5px;white-space:pre-wrap;margin-top:10px}
   .mine{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -314,6 +315,7 @@
   <footer><span id="ftBQL"></span><br>Hotline <a id="ftTel" href="#"></a></footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script>
 /* Dán link Web app của Google Apps Script vào đây (xem README.md) */
 const API = 'https://script.google.com/macros/s/AKfycbzSQfEOg0KMMQotgI2YZSpVVHtltB3bmP0ZEGwYoXvG82YNTIm2j8mp9FpTvlwsnXI/exec';
@@ -581,24 +583,58 @@ function moi(){
   veAnh(); veViec(); loi('errGui',''); show('viewGui'); window.scrollTo(0,0);
 }
 /* ---------------- chuyển khoản phí ----------------
-   Ảnh mã QR tài khoản nhận tiền của từng tòa (BQLTN cung cấp), đặt trong thư mục qr/ của repo.
-   Ảnh nào chưa có thì khung chuyển khoản tự ẩn. */
-const QR_CK = { W1:'qr/W1.png', W2:'qr/W2-W3.png', W3:'qr/W2-W3.png', W4:'qr/W4.png' };
+   Tài khoản nhận phí theo tòa (BIDV – CN Phú Xuân). Trang tự tạo mã VietQR có sẵn số tiền
+   và nội dung = mã phiếu. Nếu không tạo được (mất thư viện QR), trang hiện ảnh QR gốc của ngân hàng
+   trong thư mục qr/ và cư dân tự nhập số tiền, nội dung. */
+const CK = {
+  nganHang: 'BIDV – CN Phú Xuân', bin: '970418',
+  chuTK: 'CONG TY CO PHAN DICH VU DO THI GREEN GARDEN',
+  toa: {
+    W1: { stk: '8625241999', anh: 'qr/W1.jpg' },
+    W2: { stk: '5561245452', anh: 'qr/W2-W3.jpg' },
+    W3: { stk: '5561245452', anh: 'qr/W2-W3.jpg' },
+    W4: { stk: '8632048999', anh: 'qr/W4.jpg' }
+  }
+};
+const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function crc16(s){
+  let c = 0xFFFF;
+  for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let k = 0; k < 8; k++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+/** Chuỗi VietQR (chuẩn NAPAS/EMVCo) có số tiền và nội dung chuyển khoản. */
+function vietQR(stk, soTien, noiDung){
+  const tk = tlv('00', 'A000000727') + tlv('01', tlv('00', CK.bin) + tlv('01', stk)) + tlv('02', 'QRIBFTTA');
+  const p = tlv('00', '01') + tlv('01', '12') + tlv('38', tk) + tlv('53', '704') +
+    tlv('54', String(Math.round(soTien))) + tlv('58', 'VN') + tlv('62', tlv('08', noiDung)) + '6304';
+  return p + crc16(p);
+}
+function anhVietQR(stk, soTien, noiDung){
+  try { const q = qrcode(0, 'M'); q.addData(vietQR(stk, soTien, noiDung)); q.make(); return q.createDataURL(8, 4); }
+  catch (_) { return ''; }
+}
 function khungCK(toa, phi, ma){
-  const anh = QR_CK[toa];
-  if (!anh || !phi) return '';
-  const id = 'ck' + Math.random().toString(36).slice(2,8);
+  const tk = CK.toa[toa];
+  if (!tk || !phi) return '';
+  const dong = anhVietQR(tk.stk, phi, ma), id = 'ck' + Math.random().toString(36).slice(2, 8);
+  const anh = dong || tk.anh;
   return `<div class="cktt" id="${id}">
     <h3>Chuyển khoản phí làm thẻ</h3>
     <div class="amt">${tien(phi)}</div>
     <div class="hint">Phí dự kiến. Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
     <img src="${anh}" alt="Mã QR chuyển khoản tòa ${esc(toa)}" onerror="document.getElementById('${id}').style.display='none'">
-    <a class="dl" href="${anh}" download="QR chuyen khoan ${esc(toa)}.png">⬇ Lưu ảnh mã QR</a>
+    <a class="dl" href="${anh}" download="QR chuyen khoan ${esc(ma)}.${dong ? 'gif' : 'jpg'}">⬇ Lưu ảnh mã QR</a>
+    <div class="kv" style="max-width:320px;margin:10px auto 0">
+      <span>Ngân hàng</span><b>${CK.nganHang}</b>
+      <span>Số TK</span><b>${tk.stk} <button type="button" class="mini" onclick="chepND(this,'${tk.stk}')">Sao chép</button></b>
+      <span>Chủ TK</span><b>${CK.chuTK}</b>
+    </div>
     <div class="nd"><span>Nội dung chuyển khoản:</span><code>${esc(ma)}</code><button type="button" onclick="chepND(this,'${esc(ma)}')">Sao chép</button></div>
     <ol>
       <li>Lưu ảnh mã QR (trên điện thoại: nhấn giữ ảnh → Lưu).</li>
       <li>Mở ứng dụng ngân hàng → Quét QR → chọn ảnh vừa lưu.</li>
-      <li>Nhập số tiền <b>${tien(phi)}</b> và nội dung <b>${esc(ma)}</b> để BQLTN đối chiếu.</li>
+      ${dong ? `<li>Kiểm tra số tiền <b>${tien(phi)}</b> và nội dung <b>${esc(ma)}</b> đã điền sẵn, rồi xác nhận.</li>`
+             : `<li>Nhập số tiền <b>${tien(phi)}</b> và nội dung <b>${esc(ma)}</b> để BQLTN đối chiếu.</li>`}
     </ol>
   </div>`;
 }
