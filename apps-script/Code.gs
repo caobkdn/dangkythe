@@ -506,14 +506,21 @@ function ketNoiTelegram() {
   const j = JSON.parse(res.getContentText() || '{}');
   if (!j.ok) throw new Error('Telegram báo lỗi: ' + (j.description || res.getResponseCode()) +
     '. Kiểm tra lại token; nếu bot đang dùng webhook thì không lấy mã nhóm theo cách này được.');
-  const nhom = {};
+  const nhom = {}, rieng = [];
   (j.result || []).forEach(u => {
     const m = u.message || u.my_chat_member || u.channel_post || u.edited_message || {};
     const c = m.chat;
     if (c && (c.type === 'group' || c.type === 'supergroup')) nhom[c.id] = c.title;
+    else if (c && c.type === 'private') rieng.push(c.first_name || c.username || c.id);
   });
   const ds = Object.keys(nhom);
-  if (!ds.length) throw new Error('Chưa thấy nhóm nào. Thêm bot vào nhóm, gõ /start trong nhóm rồi chạy lại.');
+  if (!ds.length) {
+    const me = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getMe', { muteHttpExceptions: true }).getContentText() || '{}');
+    const ten = me.result ? '@' + me.result.username : 'bot';
+    throw new Error('Token đúng (' + ten + ') nhưng bot chưa nhận tin nào từ nhóm' +
+      (rieng.length ? ' (mới có tin nhắn riêng từ: ' + rieng.join(', ') + ')' : '') +
+      '. Thêm ' + ten + ' vào nhóm BQLTN, gõ /start' + (me.result ? '@' + me.result.username : '') + ' trong nhóm rồi chạy lại.');
+  }
   ds.forEach(id => Logger.log('Nhóm: ' + nhom[id] + ' – mã ' + id));
   const chon = ds[ds.length - 1];
   props.setProperty('TELEGRAM_CHAT_ID', chon);
