@@ -491,3 +491,32 @@ function baoTelegram(text) {
 
 /** Chạy thử gửi tin Telegram sau khi đặt TELEGRAM_TOKEN và TELEGRAM_CHAT_ID. */
 function thuTelegram() { baoTelegram('✅ Kết nối thành công: máy chủ đăng ký thẻ cư dân West Sky.'); }
+
+/**
+ * Tự lấy mã nhóm Telegram. Cách dùng:
+ * 1) Đặt TELEGRAM_TOKEN trong Script properties.
+ * 2) Thêm bot vào nhóm BQLTN, gõ /start trong nhóm.
+ * 3) Chạy hàm này: nó tìm nhóm vừa nhắn, lưu TELEGRAM_CHAT_ID và gửi tin thử.
+ */
+function ketNoiTelegram() {
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('TELEGRAM_TOKEN');
+  if (!token) throw new Error('Chưa đặt TELEGRAM_TOKEN trong Script properties.');
+  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getUpdates', { muteHttpExceptions: true });
+  const j = JSON.parse(res.getContentText() || '{}');
+  if (!j.ok) throw new Error('Telegram báo lỗi: ' + (j.description || res.getResponseCode()) +
+    '. Kiểm tra lại token; nếu bot đang dùng webhook thì không lấy mã nhóm theo cách này được.');
+  const nhom = {};
+  (j.result || []).forEach(u => {
+    const m = u.message || u.my_chat_member || u.channel_post || u.edited_message || {};
+    const c = m.chat;
+    if (c && (c.type === 'group' || c.type === 'supergroup')) nhom[c.id] = c.title;
+  });
+  const ds = Object.keys(nhom);
+  if (!ds.length) throw new Error('Chưa thấy nhóm nào. Thêm bot vào nhóm, gõ /start trong nhóm rồi chạy lại.');
+  ds.forEach(id => Logger.log('Nhóm: ' + nhom[id] + ' – mã ' + id));
+  const chon = ds[ds.length - 1];
+  props.setProperty('TELEGRAM_CHAT_ID', chon);
+  Logger.log('Đã lưu TELEGRAM_CHAT_ID = ' + chon + ' (' + nhom[chon] + ')');
+  thuTelegram();
+}

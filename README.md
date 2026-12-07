@@ -53,10 +53,12 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 
 ### Báo Telegram (không bắt buộc)
 
-1. Tạo bot mới bằng @BotFather, rồi thêm bot vào nhóm Telegram của BQLTN.
-   Có thể dùng lại bot CSKH. Tuy nhiên bot CSKH trả lời mọi tin trong nhóm hỏi đáp, nên nhóm nhận báo phiếu phải là một nhóm khác.
-2. Trong **Thuộc tính tập lệnh**, thêm hai dòng: `TELEGRAM_TOKEN` và `TELEGRAM_CHAT_ID` (mã nhóm, dạng `-100…`).
-3. Chạy hàm `thuTelegram` để kiểm tra.
+1. Tạo bot riêng: trong Telegram, nhắn @BotFather lệnh `/newbot`, đặt tên rồi lấy **token**.
+2. Thêm bot vào nhóm Telegram nội bộ của BQLTN, rồi gõ `/start` trong nhóm.
+3. Trong Apps Script, vào **⚙ Cài đặt dự án → Thuộc tính tập lệnh** và thêm dòng `TELEGRAM_TOKEN` = token vừa lấy.
+4. Chạy hàm `ketNoiTelegram`. Hàm tự tìm mã nhóm, lưu vào `TELEGRAM_CHAT_ID` rồi gửi một tin thử vào nhóm.
+
+Đổi nhóm nhận tin: thêm bot vào nhóm mới, gõ `/start` rồi chạy lại `ketNoiTelegram`.
 
 ### Bật GitHub Pages
 
