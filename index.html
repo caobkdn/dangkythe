@@ -227,7 +227,7 @@
       <h2>Đăng ký gửi xe mới</h2>
       <div id="xeList"></div>
       <button type="button" class="add" id="xeAdd" onclick="themXe()">+ Thêm xe</button>
-      <div class="fee"><span>Phí gửi xe tháng dự kiến <span class="opt">(vé tháng tính theo tháng dương lịch)</span></span><b id="xePhi">0đ</b></div>
+      <div class="fee"><span>Phí vé tháng <span class="opt" id="xeThang"></span></span><b id="xePhi">0đ</b></div>
       <div class="hint">Tối đa 5 xe mỗi phiếu. Chỗ đỗ được bố trí theo khả năng thực tế và quy định của tòa nhà.</div>
     </div>
 
@@ -380,7 +380,8 @@ function init(){
 
   $('notes').innerHTML = [
     B.phiThe ? `Phí làm thẻ (làm mới, làm thêm, làm lại do mất, hỏng): ${tien(B.phiThe)}/thẻ.` : '',
-    'Vé tháng gửi xe tính theo tháng dương lịch, từ ngày 01 đến ngày cuối tháng.',
+    'Vé tháng gửi xe tính tròn tháng dương lịch (từ ngày 01 đến ngày cuối tháng). Đăng ký giữa tháng vẫn tính đủ phí tháng đó, ví dụ đăng ký ngày 10/01 thì vé có hiệu lực đến hết 31/01.',
+    'Không mua vé tháng thì gửi xe theo giá vé lượt áp dụng cho khách vãng lai.',
     'Mất thẻ phải báo ngay cho BQLTN để khóa thẻ cũ. BQLTN không chịu trách nhiệm với rủi ro do báo chậm.',
     B.baoTruoc ? `Ngừng gửi xe: báo trước ít nhất ${B.baoTruoc} ngày làm việc.` : '',
     'Xe đạp: tự trang bị khóa và khóa đúng vị trí theo hướng dẫn của bảo vệ.',
@@ -484,7 +485,9 @@ function phiXeToa(loai){ return ((B.phiXe || {})[S.toa] || (B.phiXe || {})[B.toa
 function tinhPhiXe(){
   const ds = Array.from(document.querySelectorAll('#xeList .xLoai')).map(x=>x.value).filter(Boolean);
   const tong = ds.reduce((a, l)=>a + phiXeToa(l), 0);
-  $('xePhi').textContent = tien(tong) + (ds.length ? '' : '');
+  $('xePhi').textContent = tien(tong);
+  const n = new Date(), cuoi = new Date(n.getFullYear(), n.getMonth()+1, 0);
+  $('xeThang').textContent = `(tháng ${n.getMonth()+1}/${n.getFullYear()}, hiệu lực đến hết ${cuoi.getDate()}/${n.getMonth()+1})`;
   return tong;
 }
 
@@ -639,7 +642,7 @@ function khungCK(toa, phi, ma){
   return `<div class="cktt" id="${id}">
     <h3>Chuyển khoản phí</h3>
     <div class="amt">${tien(phi)}</div>
-    <div class="hint">Phí dự kiến, gồm phí làm thẻ và phí gửi xe tháng đầu (nếu có). Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
+    <div class="hint">Phí dự kiến, gồm phí làm thẻ và vé tháng gửi xe của tháng này (nếu có). Nếu số tiền thay đổi, BQLTN sẽ báo trong phần phản hồi.</div>
     <img src="${anh}" alt="Mã QR chuyển khoản tòa ${esc(toa)}" onerror="document.getElementById('${id}').style.display='none'">
     <a class="dl" href="${anh}" download="QR chuyen khoan ${esc(ma)}.${dong ? 'gif' : 'jpg'}">⬇ Lưu ảnh mã QR</a>
     <div class="kv" style="max-width:320px;margin:10px auto 0">
