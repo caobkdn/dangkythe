@@ -1,0 +1,86 @@
+# Đăng ký thẻ cư dân & gửi xe – West Sky
+
+Trang web cho cư dân các tòa W1–W4 đăng ký các việc sau:
+
+- làm thẻ cư dân (lần đầu, làm thêm, làm lại do mất hoặc hỏng);
+- gắn xe gửi tháng vào thẻ;
+- hủy thẻ;
+- đăng ký gửi xe mới, thay đổi thông tin xe, ngừng gửi xe.
+
+Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương tiện". Cách làm giống trang `phananh`.
+
+| Tệp | Dùng để |
+|---|---|
+| `index.html` | Trang cư dân: đăng ký và tra cứu phiếu |
+| `quanly.html` | Trang BQL: xem phiếu, đổi trạng thái, phản hồi cư dân (cần mật khẩu) |
+| `apps-script/Code.gs` | Máy chủ Google Apps Script, ghi dữ liệu vào Google Sheet |
+| `test/` | Bài kiểm tra máy chủ, chạy bằng `node test/backend.test.js` |
+
+Đường dẫn sau khi bật GitHub Pages:
+
+- Cư dân: `https://caobkdn.github.io/dangkythe/`
+- Mở sẵn một tòa, dùng cho mã QR dán ở sảnh: `https://caobkdn.github.io/dangkythe/?toa=W1`
+- BQL: `https://caobkdn.github.io/dangkythe/quanly.html`
+
+## Điểm khác so với Google Form
+
+- Cư dân chọn được **nhiều việc trong một phiếu**, ví dụ làm thẻ và gửi xe, hoặc hủy thẻ và ngừng gửi xe.
+- Thông tin xe hiện đúng thứ tự "Xe 1, Xe 2…". Bấm "+ Thêm xe" để thêm, tối đa 5 xe.
+- Phí làm thẻ được tính ngay khi điền. Thẻ đầu tiên của mỗi căn miễn phí.
+- Bắt buộc tích đủ 3 ô xác nhận.
+- Ngừng gửi xe: trang cảnh báo nếu báo trước chưa đủ số ngày làm việc.
+- Cư dân tra cứu tiến độ bằng **mã phiếu và 4 số cuối điện thoại**, nên người khác không xem được phiếu.
+- Mỗi phiếu mới được báo vào nhóm Telegram của BQL.
+- Cư dân tải được tối đa 4 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQL.
+
+## Triển khai Apps Script (làm một lần, khoảng 10 phút)
+
+1. Đăng nhập tài khoản Google của BQL. Tạo **Google Sheet mới**, đặt tên `Đăng ký thẻ cư dân West Sky`.
+2. Trong Sheet, mở **Tiện ích mở rộng → Apps Script**. Xóa code mẫu, dán toàn bộ nội dung `apps-script/Code.gs`, rồi bấm 💾 Lưu.
+3. Trên thanh công cụ, chọn hàm `caiDat` rồi bấm **Chạy**. Khi Google hỏi quyền, chọn tài khoản rồi chọn **Nâng cao → Đi tới… (không an toàn) → Cho phép**. Code cần ba quyền: Sheet, Drive (lưu ảnh) và gọi web ra ngoài (Telegram).
+4. Mở **Nhật ký thực thi** để lấy mật khẩu trang quản lý (`ADMIN_KEY`). Muốn đổi mật khẩu thì vào **Cài đặt dự án (⚙) → Thuộc tính tập lệnh**.
+5. Quay lại Sheet:
+   - Trang tính **Căn hộ**: điền danh sách căn thật, cột A ghi tòa (`W1`), cột B ghi căn theo dạng tầng + số căn (`1205`, `12A03`). Có thể chép từ danh sách căn của Sheet phản ánh. Nếu để trống, trang nhận mọi số căn đúng dạng.
+   - Trang tính **Cấu hình**: kiểm tra hotline, phí làm thẻ, thời gian xử lý và các tòa đang mở.
+6. Trong Apps Script, bấm **Triển khai → Tùy chọn triển khai mới**. Ở loại, chọn **Ứng dụng web**, rồi đặt:
+   - Thực thi dưới tên: **Tôi**
+   - Người có quyền truy cập: **Bất kỳ ai**
+7. Bấm Triển khai, rồi sao chép link có dạng `https://script.google.com/macros/s/…/exec`. Dán link này thay cho `DAN_LINK_APPS_SCRIPT_VAO_DAY` trong `index.html` và `quanly.html`.
+8. Điền link trang quản lý vào dòng **Link trang quản lý** trong trang tính Cấu hình. Tin Telegram sẽ có link mở thẳng phiếu.
+
+**Khi sửa Code.gs sau này**, vào **Triển khai → Quản lý triển khai → ✏️ → Phiên bản: Phiên bản mới → Triển khai**. Làm như vậy thì link giữ nguyên, không phải sửa lại trang web.
+
+### Báo Telegram (không bắt buộc)
+
+1. Tạo bot mới bằng @BotFather, rồi thêm bot vào nhóm Telegram của BQL.
+   Có thể dùng lại bot CSKH. Tuy nhiên bot CSKH trả lời mọi tin trong nhóm hỏi đáp, nên nhóm nhận báo phiếu phải là một nhóm khác.
+2. Trong **Thuộc tính tập lệnh**, thêm hai dòng: `TELEGRAM_TOKEN` và `TELEGRAM_CHAT_ID` (mã nhóm, dạng `-100…`).
+3. Chạy hàm `thuTelegram` để kiểm tra.
+
+### Bật GitHub Pages
+
+Vào **Settings → Pages → Source: Deploy from a branch → Branch: `main`, thư mục `/ (root)`**.
+
+## Dữ liệu trong Google Sheet
+
+| Trang tính | Nội dung |
+|---|---|
+| Phiếu | Mỗi phiếu một dòng: người đăng ký, việc cần làm, tóm tắt, phí, ảnh, trạng thái, phản hồi |
+| Xe | Mỗi xe một dòng, để bộ phận bãi xe lọc theo biển số hoặc theo việc (gửi mới, gắn thẻ, ngừng gửi…) |
+| Căn hộ | Danh sách căn hợp lệ |
+| Cấu hình | Hotline, phí, thời gian xử lý, các tòa đang mở |
+| Nhật ký | Ai đổi phiếu nào, lúc nào, đổi gì |
+
+Trạng thái phiếu gồm: Mới → Đã tiếp nhận → Đang xử lý → Cần bổ sung → Hoàn thành / Từ chối.
+
+## Bảo mật và dữ liệu cá nhân
+
+Phiếu thu họ tên, số điện thoại, biển số xe và ảnh giấy tờ, nên thuộc phạm vi Luật Bảo vệ dữ liệu cá nhân.
+
+- Chỉ chia sẻ Google Sheet và thư mục Drive ảnh cho nhân viên BQL phụ trách.
+- Mật khẩu trang quản lý chỉ cấp cho người xử lý phiếu. Khi đổi người, đổi luôn `ADMIN_KEY`.
+- Repo để công khai được, vì trong repo không có dữ liệu cư dân và không có mật khẩu.
+- Máy chủ ghi mọi ô dưới dạng chữ, nên không ai chèn được công thức vào Sheet.
+- Máy chủ chặn gửi dồn dập: tối đa 5 phiếu mỗi giờ cho một số điện thoại.
+- Máy chủ khóa tạm khi nhập sai nhiều lần ở trang tra cứu và trang quản lý.
+- BQL nên quy định thời hạn lưu phiếu và ảnh, ví dụ xóa ảnh giấy tờ sau khi hủy thẻ hoặc ngừng gửi xe.

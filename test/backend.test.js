@@ -1,0 +1,156 @@
+const assert = require('assert');
+const { makeEnv } = require('./gas-mock');
+let pass = 0;
+const t = (name, fn) => { try { fn(); pass++; console.log('✓', name); } catch (e) { console.log('✗', name, '\n   ', e.message); process.exitCode = 1; } };
+const post = (env, fn, args) => JSON.parse(env.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).s);
+
+const env = makeEnv();
+env.caiDat();
+env._props.TELEGRAM_TOKEN = 'TK'; env._props.TELEGRAM_CHAT_ID = '-100';
+// danh sách căn W1 thử
+const can = env._sheets['Căn hộ'];
+['1205', '12A03', '0205'].forEach(c => can.appendRow(['W1', "'" + c]));
+
+const coBan = () => ({ toa: 'W1', can: '1205', ten: 'Nguyễn Văn An', sdt: '0905 123 456', tuCach: 'Người thuê',
+  viec: [], camKet: [true, true, true], anh: [] });
+
+t('caiDat tạo đủ trang tính và mật khẩu', () => {
+  ['Phiếu', 'Xe', 'Căn hộ', 'Cấu hình', 'Nhật ký'].forEach(n => assert(env._sheets[n], n));
+  assert(env._props.ADMIN_KEY && env._props.ADMIN_KEY.length >= 8);
+  assert.strictEqual(env._sheets['Cấu hình'].rows.length, 1 + 8);
+});
+
+t('boot trả cấu hình và danh sách căn', () => {
+  const r = post(env, 'boot', []);
+  assert(r.ok, r.error);
+  assert.deepStrictEqual(r.data.toaMo, ['W1', 'W2', 'W3', 'W4']);
+  assert.deepStrictEqual(r.data.can.W1, ['1205', '12A03', '0205']);
+  assert.strictEqual(r.data.phiThe, 100000);
+});
+
+t('hàm lạ bị chặn', () => {
+  const r = post(env, 'caiDat', []);
+  assert(!r.ok && /không hợp lệ/.test(r.error));
+});
+
+t('thiếu việc → báo lỗi', () => {
+  const r = post(env, 'guiPhieu', [coBan()]);
+  assert(!r.ok && /ít nhất một việc/.test(r.error));
+});
+
+t('căn không có trong danh sách → báo lỗi', () => {
+  const d = Object.assign(coBan(), { can: '9999', viec: ['GAN_XE'], ganXe: { maThe: 'W1.0048', bien: ['75A-123.45'] } });
+  const r = post(env, 'guiPhieu', [d]);
+  assert(!r.ok && /Không có căn 9999/.test(r.error), r.error);
+});
+
+t('chưa tích đủ 3 ô xác nhận → báo lỗi', () => {
+  const d = Object.assign(coBan(), { camKet: [true, false, true], viec: ['GAN_XE'], ganXe: { maThe: 'W1.0048', bien: ['75A-123.45'] } });
+  assert(/3 ô xác nhận/.test(post(env, 'guiPhieu', [d]).error));
+});
+
+let ma1;
+t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + ảnh', () => {
+  const d = Object.assign(coBan(), {
+    viec: ['LAM_THE', 'GUI_XE'],
+    lamThe: { lyDo: 'Làm thẻ lần đầu', soThe: 2, nguoiDung: ['An', 'Bình'], ganXeCu: false },
+    guiXe: [{ loai: 'Xe máy', bien: '75b1-678.90', the: 'Thẻ mới', ghiChu: 'màu đỏ' },
+            { loai: 'Xe đạp', bien: 'Xe đạp xanh', the: 'Thẻ mới', ghiChu: '' }],
+    anh: ['data:image/jpeg;base64,' + Buffer.from('anh').toString('base64')]
+  });
+  const r = post(env, 'guiPhieu', [d]);
+  assert(r.ok, r.error);
+  ma1 = r.data.ma;
+  assert(/^W1-T\d{4}-001-[A-Z2-9]{3}$/.test(ma1), ma1);
+  assert.strictEqual(r.data.phi, 100000, 'thẻ đầu miễn phí, thẻ 2 tính phí');
+  const p = env._sheets['Phiếu'].rows[1];
+  assert.strictEqual(p[5], '0905123456', 'giữ số 0 đầu SĐT');
+  assert.strictEqual(p[3], '1205');
+  assert.strictEqual(env._sheets['Xe'].rows.length, 3);
+  assert.strictEqual(env._sheets['Xe'].rows[1][6], '75B1-678.90');
+  assert.strictEqual(env._files.length, 1);
+  assert(/drive\.google\.com/.test(p[10]));
+  assert.strictEqual(env._fetches.length, 1, 'đã báo Telegram');
+  assert(/Phiếu đăng ký mới/.test(env._fetches[0].o.payload.text));
+});
+
+t('mã căn 0205 giữ số 0 đầu', () => {
+  const d = Object.assign(coBan(), { can: '0205', viec: ['NGUNG_XE'], ngungXe: { bien: ['75A-111.11'], ngay: '2026-12-20' } });
+  const r = post(env, 'guiPhieu', [d]);
+  assert(r.ok, r.error);
+  assert.strictEqual(env._sheets['Phiếu'].rows[2][3], '0205');
+  assert(/-002-/.test(r.data.ma));
+});
+
+t('chặn công thức trong ô (=, +, -, @)', () => {
+  const d = Object.assign(coBan(), { ten: '=HYPERLINK("x")', viec: ['DOI_XE'], doiXe: { bien: '75A-1', noiDung: '+đổi sang xe mới' } });
+  const r = post(env, 'guiPhieu', [d]);
+  assert(r.ok, r.error);
+  const p = env._sheets['Phiếu'].rows[3];
+  assert.strictEqual(p[4], '=HYPERLINK("x")', 'ghi dạng chữ, không thành công thức');
+});
+
+t('hủy thẻ lý do khác + ngày sai định dạng', () => {
+  const d = Object.assign(coBan(), { viec: ['HUY_THE'], huyThe: { maThe: 'W1.0048', lyDo: 'Khác', lyDoKhac: 'Đổi chủ', ngay: '2026-02-31', coXe: 'Không' } });
+  assert(/ngày hủy/.test(post(env, 'guiPhieu', [d]).error));
+  d.huyThe.ngay = '2026-12-31';
+  const r = post(env, 'guiPhieu', [d]);
+  assert(r.ok, r.error);
+  assert(/Khác: Đổi chủ/.test(r.data.tomTat[0]));
+});
+
+t('chống gửi dồn: quá 5 phiếu/giờ/SĐT', () => {
+  const d = Object.assign(coBan(), { viec: ['GAN_XE'], ganXe: { maThe: 'W1.0048', bien: ['75A-123.45'] } });
+  const r1 = post(env, 'guiPhieu', [d]);   // phiếu thứ 5 của SĐT này
+  assert(r1.ok, r1.error);
+  const r2 = post(env, 'guiPhieu', [d]);
+  assert(!r2.ok && /nhiều phiếu/.test(r2.error));
+});
+
+t('tra cứu cần đúng 4 số cuối SĐT', () => {
+  assert.strictEqual(post(env, 'traCuu', [ma1, '0000']).data.timThay, false);
+  const r = post(env, 'traCuu', [ma1.toLowerCase(), '3456']);
+  assert(r.ok && r.data.timThay, JSON.stringify(r));
+  assert.strictEqual(r.data.tt, 'Mới');
+  assert(!('sdt' in r.data) && !('ten' in r.data), 'không lộ SĐT, họ tên');
+});
+
+t('tra cứu sai 5 lần thì khóa', () => {
+  for (let i = 0; i < 5; i++) post(env, 'traCuu', ['W1-T0000-999-AAA', '1111']);
+  assert(/quá nhiều lần/.test(post(env, 'traCuu', ['W1-T0000-999-AAA', '1111']).error));
+});
+
+t('quản lý: sai mật khẩu bị từ chối', () => {
+  assert(/Sai mật khẩu/.test(post(env, 'qlDanhSach', ['sai']).error));
+});
+
+t('quản lý: danh sách, cập nhật, đồng bộ trang Xe, nhật ký, cư dân thấy phản hồi', () => {
+  const k = env._props.ADMIN_KEY;
+  const ds = post(env, 'qlDanhSach', [k]);
+  assert(ds.ok, ds.error);
+  assert.strictEqual(ds.data[ds.data.length - 1].ma, ma1, 'mới nhất lên đầu');
+  assert.strictEqual(ds.data.find(p => p.ma === ma1).ct.LAM_THE.soThe, 2);
+  assert(/Vui lòng ghi tên/.test(post(env, 'qlCapNhat', [k, ma1, { tt: 'Hoàn thành' }]).error));
+  const u = post(env, 'qlCapNhat', [k, ma1, { tt: 'Hoàn thành', ph: 'Mời nhận thẻ', gc: 'nội bộ', phiThu: '100000', nguoi: 'Lan' }]);
+  assert(u.ok, u.error);
+  assert(env._sheets['Xe'].rows.slice(1, 3).every(r => r[10] === 'Hoàn thành'));
+  assert.strictEqual(env._sheets['Nhật ký'].rows.length, 2);
+  const r = post(env, 'traCuu', [ma1, '3456']).data;
+  assert.strictEqual(r.tt, 'Hoàn thành'); assert.strictEqual(r.ph, 'Mời nhận thẻ'); assert.strictEqual(r.phiThu, 100000);
+  assert(!('gc' in r), 'ghi chú nội bộ không lộ ra');
+});
+
+t('quản lý: sai mật khẩu 10 lần thì khóa 15 phút', () => {
+  for (let i = 0; i < 10; i++) post(env, 'qlDangNhap', ['x']);
+  assert(/tạm khóa/.test(post(env, 'qlDangNhap', [env._props.ADMIN_KEY]).error));
+});
+
+t('tòa chưa có danh sách căn: nhận đúng dạng, chặn sai dạng', () => {
+  const e2 = makeEnv(); e2.caiDat();
+  const d = Object.assign(coBan(), { toa: 'W3', can: '12A07', sdt: '0911222333', viec: ['GAN_XE'], ganXe: { maThe: 'W3.1', bien: ['75A-1'] } });
+  assert(post(e2, 'guiPhieu', [d]).ok);
+  d.can = 'abc';
+  assert(/chưa đúng dạng/.test(post(e2, 'guiPhieu', [d]).error));
+});
+
+console.log(`\n${pass} bài kiểm tra đạt`);
