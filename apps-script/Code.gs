@@ -326,7 +326,7 @@ function guiPhieu(d) {
   let ma, bay;
   try {
     bay = new Date();
-    ma = taoMa(toa, bay);
+    ma = taoMa(toa, can, bay);
     const links = anh.map((a, i) => {
       const blob = Utilities.newBlob(Utilities.base64Decode(a.split(',')[1]),
         a.indexOf('image/png') > 0 ? 'image/png' : 'image/jpeg', ma + '-' + (i + 1) + (a.indexOf('image/png') > 0 ? '.png' : '.jpg'));
@@ -360,7 +360,9 @@ function guiPhieu(d) {
   return { ma: ma, phi: phi, thoiGian: c['Thời gian xử lý'], tomTat: tt, httt: phi > 0 ? httt : '' };
 }
 
-function taoMa(toa, bay) {
+/** Mã phiếu = nội dung chuyển khoản: <tòa>.<căn>-T<ngày tháng>-<số thứ tự>-<3 ký tự ngẫu nhiên>, ví dụ W1.0408-T1209-003-K7M.
+ *  Dài tối đa 22 ký tự, vừa giới hạn 25 ký tự của nội dung VietQR. */
+function taoMa(toa, can, bay) {
   const ngay = Utilities.formatDate(bay, TZ, 'MMdd');
   const props = PropertiesService.getScriptProperties(), k = 'seq_' + toa + '_' + Utilities.formatDate(bay, TZ, 'yyyyMMdd');
   const n = Number(props.getProperty(k) || 0) + 1;
@@ -368,7 +370,7 @@ function taoMa(toa, bay) {
   const chuCai = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let duoi = '';
   for (let i = 0; i < 3; i++) duoi += chuCai[Math.floor(Math.random() * chuCai.length)];
-  return toa + '-T' + ngay + '-' + ('00' + n).slice(-3) + '-' + duoi;
+  return toa + '.' + can + '-T' + ngay + '-' + ('00' + n).slice(-3) + '-' + duoi;
 }
 
 /** Tra cứu cần đủ mã phiếu và 4 số cuối điện thoại, để người khác không xem được phiếu. */

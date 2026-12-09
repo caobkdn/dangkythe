@@ -61,7 +61,7 @@ t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + �
   const r = post(env, 'guiPhieu', [d]);
   assert(r.ok, r.error);
   ma1 = r.data.ma;
-  assert(/^W1-T\d{4}-001-[A-Z2-9]{3}$/.test(ma1), ma1);
+  assert(/^W1\.1205-T\d{4}-001-[A-Z2-9]{3}$/.test(ma1), ma1);
   assert.strictEqual(r.data.phi, 2 * 100000 + 80000 + 60000, 'thẻ đồng giá 100.000đ + xe máy 80.000đ + xe đạp 60.000đ');
   const p = env._sheets['Phiếu'].rows[1];
   assert.strictEqual(p[5], '0905123456', 'giữ số 0 đầu SĐT');
@@ -204,6 +204,17 @@ t('trang tính Phiếu cũ được thêm cột thanh toán khi chạy lại cai
   const s6 = e6._sheets['Phiếu']; s6.rows[0] = s6.rows[0].slice(0, 18);   // giả lập tiêu đề cũ 18 cột
   e6.caiDat();
   assert.strictEqual(s6.rows[0].length, 21); assert.strictEqual(s6.rows[0][18], 'Hình thức thanh toán');
+});
+
+t('mã phiếu có tòa + căn, vừa 25 ký tự nội dung VietQR', () => {
+  const e7 = makeEnv(); e7.caiDat();
+  const d = { toa: 'W3', can: '12A07', ten: 'Võ Văn D', sdt: '0977111222', tuCach: 'Chủ sở hữu', camKet: [true, true, true],
+    viec: ['GAN_XE'], ganXe: { maThe: 'W3.1', bien: ['75A-1'] } };
+  const r = post(e7, 'guiPhieu', [d]); assert(r.ok, r.error);
+  assert(/^W3\.12A07-T\d{4}-001-[A-Z2-9]{3}$/.test(r.data.ma), r.data.ma);
+  assert(r.data.ma.length <= 25, r.data.ma.length);
+  d.can = '408'; const r2 = post(e7, 'guiPhieu', [d]); assert(/^W3\.0408-T\d{4}-002-/.test(r2.data.ma), r2.data.ma);
+  assert(post(e7, 'traCuu', [r2.data.ma.toLowerCase(), '1222']).data.timThay);
 });
 
 console.log(`\n${pass} bài kiểm tra đạt`);

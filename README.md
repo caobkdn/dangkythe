@@ -30,6 +30,7 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 - Bắt buộc tích đủ 3 ô xác nhận.
 - Ngừng gửi xe: trang cảnh báo nếu báo trước chưa đủ số ngày làm việc.
 - Cư dân tra cứu tiến độ bằng **mã phiếu và 4 số cuối điện thoại**, nên người khác không xem được phiếu.
+- **Mã phiếu cũng là nội dung chuyển khoản**, có dạng `<tòa>.<căn>-T<ngày tháng>-<số thứ tự>-<3 ký tự ngẫu nhiên>`, ví dụ `W1.0408-T1209-003-K7M`. Nhìn mã là biết ngay tòa và căn khi đối soát sao kê.
 - Mỗi phiếu mới được báo vào nhóm Telegram của BQLTN.
 - Cư dân tải được tối đa 4 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQLTN.
 
