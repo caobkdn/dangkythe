@@ -220,9 +220,9 @@ t('mã phiếu có tòa + căn, vừa 25 ký tự nội dung VietQR', () => {
 t('trang tính Danh sách phiếu: tách cột số thẻ, xe, thanh toán; mới nhất lên đầu', () => {
   const ds = env._sheets['Danh sách phiếu']; assert(ds, 'đã tạo trang tính');
   const hd = ds.rows[1], dong = ds.rows.slice(2), col = ten => hd.indexOf(ten);
-  assert.strictEqual(ds.rows[0][0], 'PHIẾU'); assert.strictEqual(hd.length, 29);
+  assert.strictEqual(ds.rows[0][0], 'CĂN HỘ'); assert.strictEqual(hd.length, 29); assert.deepStrictEqual(hd.slice(0, 3), ['Tòa', 'Căn', 'Mã phiếu']);
   assert.strictEqual(dong.length, env._sheets['Phiếu'].rows.length - 1);
-  const p1 = dong.find(r => r[0] === ma1);
+  const p1 = dong.find(r => r[col('Mã phiếu')] === ma1);
   assert.strictEqual(p1[col('Số thẻ')], 2); assert.strictEqual(p1[col('Lý do')], 'Làm thẻ lần đầu');
   assert.strictEqual(p1[col('Số xe')], 2); assert(/1\. Xe máy · 75B1-678\.90 · thẻ Thẻ mới/.test(p1[col('Xe đăng ký mới (loại · biển số · thẻ gắn)')]));
   assert.strictEqual(p1[col('Việc cần làm')], 'Làm thẻ · Gửi xe');
@@ -231,10 +231,10 @@ t('trang tính Danh sách phiếu: tách cột số thẻ, xe, thanh toán; mớ
   assert.strictEqual(p1[col('Căn')], '1205');
   const rich = Object.values(ds.rich).filter(x => x && x.links && x.links.length);
   assert(rich.length >= 1 && /drive\.google\.com/.test(rich[0].links[0]), 'ảnh có link');
-  assert.strictEqual(dong[0][0], env._sheets['Phiếu'].rows.slice(-1)[0][0], 'mới nhất lên đầu');
-  const ct = dong.find(r => /Lê|Trần|Võ|Phạm/.test(r[4]) === false && r[col('Ngừng gửi xe')]);
+  assert.strictEqual(dong[0][col('Mã phiếu')], env._sheets['Phiếu'].rows.slice(-1)[0][0], 'mới nhất lên đầu');
+  const ct = dong.find(r => r[col('Ngừng gửi xe')]);
   assert(ct && /75A-111\.11\ntừ 20\/12\/2026/.test(ct[col('Ngừng gửi xe')]), 'cột ngừng gửi xe');
-  const f = dong.find(r => r[4] === '=HYPERLINK("x")' || r[4] === "'=HYPERLINK(\"x\")");
+  const f = dong.find(r => r[col('Họ tên')] === '=HYPERLINK("x")' || r[col('Họ tên')] === "'=HYPERLINK(\"x\")");
   assert(f, 'chặn công thức trong Danh sách');
 });
 

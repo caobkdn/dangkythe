@@ -510,8 +510,9 @@ function qlCapNhat(key, ma, u) {
  * tô màu theo trạng thái và tình trạng thanh toán. Không sửa trực tiếp ở đây: sửa trên trang quản lý. */
 
 const NHOM_DS = [
+  { ten: 'CĂN HỘ', mau: '#14213d', nhat: '#d5dce8', cot: [['Tòa', 46], ['Căn', 62]] },
   { ten: 'PHIẾU', mau: '#1a5fad', nhat: '#dbe8f8', cot: [
-    ['Mã phiếu', 190], ['Ngày gửi', 118], ['Tòa', 46], ['Căn', 62], ['Họ tên', 150], ['Điện thoại', 102],
+    ['Mã phiếu', 190], ['Ngày gửi', 118], ['Họ tên', 150], ['Điện thoại', 102],
     ['Tư cách', 110], ['Việc cần làm', 150], ['Trạng thái', 108]] },
   { ten: 'LÀM THẺ', mau: '#1e7d4f', nhat: '#d9f0e3', cot: [['Số thẻ', 58], ['Lý do', 120], ['Người dùng thẻ', 150]] },
   { ten: 'GỬI XE THÁNG', mau: '#a8650a', nhat: '#fbe9cc', cot: [['Số xe', 54], ['Xe đăng ký mới (loại · biển số · thẻ gắn)', 300]] },
@@ -549,7 +550,7 @@ function dongDanhSach(r) {
   const viec = Object.keys(TEN_NGAN_VIEC).filter(k => ct[k]).map(k => TEN_NGAN_VIEC[k]).join(' · ') || String(r['Việc cần làm'] || '');
   const anh = String(r['Ảnh'] || '').split('\n').filter(Boolean);
   const v = [
-    String(r['Mã phiếu']), r['Thời gian gửi'], r['Tòa'], txt(r['Căn']), r['Họ tên'], txt(r['Số điện thoại']),
+    r['Tòa'], txt(r['Căn']), String(r['Mã phiếu']), r['Thời gian gửi'], r['Họ tên'], txt(r['Số điện thoại']),
     r['Tư cách'], viec, r['Trạng thái'] || 'Mới',
     lt ? lt.soThe : '', lt ? lt.lyDo : '',
     lt ? (lt.nguoiDung || []).map((n, i) => 'Thẻ ' + (i + 1) + ': ' + (n || '–')).join('\n') +
@@ -603,7 +604,7 @@ function dungDanhSach() {
   });
   sh.setRowHeight(1, 26); sh.setRowHeight(2, 38);
   cot.forEach((c, i) => sh.setColumnWidth(i + 1, c[1]));
-  sh.setFrozenRows(2); sh.setFrozenColumns(4);
+  sh.setFrozenRows(2); sh.setFrozenColumns(2);
 
   const soDong = dong.length;
   if (soDong) {
