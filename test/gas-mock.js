@@ -8,16 +8,31 @@ function cellIn(v) {
   }
   return v;
 }
+/* Bao một đối tượng: hàm chưa giả lập thì chạy không làm gì và trả lại chính nó (để gọi nối tiếp). */
+function boc(t) {
+  const p = new Proxy(t, { get(o, k) {
+    if (k in o) { const v = o[k]; return typeof v === 'function' ? (...a) => { const r = v.apply(o, a); return r === o ? p : r; } : v; }
+    if (k === 'then' || typeof k === 'symbol') return undefined;
+    return () => p;
+  } });
+  return p;
+}
+const chuoi = () => boc({ build() { return {}; } });
 class Sheet {
-  constructor(name) { this.name = name; this.rows = []; }
+  constructor(name) { this.name = name; this.rows = []; this.rich = {}; }
+  getMaxColumns() { return 26; }
+  clear() { this.rows = []; return this; }
+  getBandings() { return []; }
+  getFilter() { return null; }
+  getProtections() { return []; }
   getLastRow() { return this.rows.length; }
   getLastColumn() { return this.rows.reduce((a, r) => Math.max(a, r.length), 0); }
   getMaxRows() { return 1000; }
   appendRow(r) { this.rows.push(r.map(cellIn)); }
   setFrozenRows() {}
   getRange(a, b, c, d) {
-    if (typeof a === 'string') return new Range(this, 1, 1, 1000, 2);
-    return new Range(this, a, b, c || 1, d || 1);
+    if (typeof a === 'string') return boc(new Range(this, 1, 1, 1000, 2));
+    return boc(new Range(this, a, b, c || 1, d || 1));
   }
 }
 class Range {
@@ -38,6 +53,7 @@ class Range {
   setValue(v) { this._set(this.r, this.c, v); return this; }
   _set(r, c, v) { while (this.s.rows.length < r) this.s.rows.push([]); this.s.rows[r - 1][c - 1] = cellIn(v); }
   setFontWeight() { return this; } setBackground() { return this; } setNumberFormat() { return this; } setDataValidation() { return this; }
+  setRichTextValues(vs) { vs.forEach((row, i) => { this.s.rich[this.r + i + ',' + this.c] = row[0]; }); return this; }
   createTextFinder(t) {
     const self = this;
     const f = { matchEntireCell() { return f; }, matchCase() { return f; },
@@ -53,11 +69,15 @@ class Range {
 }
 function makeEnv() {
   const sheets = {}, props = {}, cache = {}, files = [], fetches = [];
-  const ss = { getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = new Sheet(n)) };
+  const ss = { getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
   const pad = n => ('0' + n).slice(-2);
   const env = {
-    SpreadsheetApp: { getActive: () => ss,
-      newDataValidation: () => ({ requireValueInList() { return this; }, build() { return {}; } }) },
+    SpreadsheetApp: { getActive: () => ss, openById: () => ss,
+      newDataValidation: () => ({ requireValueInList() { return this; }, build() { return {}; } }),
+      newConditionalFormatRule: chuoi,
+      newRichTextValue: () => { const o = { t: '', links: [] }; return boc(Object.assign(o, { setText(x) { o.t = x; return o; },
+        setLinkUrl(a, b, u) { o.links.push(u); return o; }, build() { return { text: o.t, links: o.links }; } })); },
+      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }, BorderStyle: { SOLID: 1, SOLID_MEDIUM: 2 }, ProtectionType: { SHEET: 'SHEET' } },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },

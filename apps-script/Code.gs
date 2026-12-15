@@ -22,7 +22,7 @@ function bangTinh() {
   return ss;
 }
 
-const SH = { PHIEU: 'Phiếu', XE: 'Xe', CAN: 'Căn hộ', CH: 'Cấu hình', NK: 'Nhật ký' };
+const SH = { PHIEU: 'Phiếu', XE: 'Xe', CAN: 'Căn hộ', CH: 'Cấu hình', NK: 'Nhật ký', DS: 'Danh sách phiếu' };
 
 const VIEC = {
   LAM_THE:  'Làm thẻ cư dân',
@@ -109,6 +109,8 @@ function caiDat() {
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('ADMIN_KEY')) props.setProperty('ADMIN_KEY', Utilities.getUuid().slice(0, 12));
   thuMucAnh();
+  lamDepXe();
+  capNhatDanhSach();
   Logger.log('Đã cài đặt. Mật khẩu trang quản lý (ADMIN_KEY): ' + props.getProperty('ADMIN_KEY'));
 }
 
@@ -356,6 +358,7 @@ function guiPhieu(d) {
     tt.map(t => '• ' + t).join('\n') + (phi ? '\nPhí dự kiến: ' + tien(phi) + ' · ' + httt : '') +
     (anh.length ? '\nẢnh: ' + anh.length : '') +
     (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(ma) : ''));
+  lamMoiDanhSach();
 
   return { ma: ma, phi: phi, thoiGian: c['Thời gian xử lý'], tomTat: tt, httt: phi > 0 ? httt : '' };
 }
@@ -426,6 +429,7 @@ function baoDaCK(ma, sdt4, anh) {
     '\nSố tiền: ' + tien(Number(r['Phí dự kiến']) || 0) + ' · nội dung: ' + r['Mã phiếu'] + (link ? '\nCó ảnh biên lai' : '') +
     '\n→ Đối soát tài khoản rồi ghi "Phí thực thu" trên trang quản lý.' +
     (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(r['Mã phiếu']) : ''));
+  lamMoiDanhSach();
   return { ok: true, baoCK: ngayGio(bay) };
 }
 
@@ -497,7 +501,183 @@ function qlCapNhat(key, ma, u) {
   if (String(moi['Phí thực thu']) !== String(p.r['Phí thực thu'])) doi.push('Phí thực thu: ' + moi['Phí thực thu']);
   if (moi['Hình thức thanh toán'] && moi['Hình thức thanh toán'] !== p.r['Hình thức thanh toán']) doi.push('Hình thức thanh toán: ' + moi['Hình thức thanh toán']);
   sheet(SH.NK).appendRow([new Date(), p.r['Mã phiếu'], txt(nguoi), txt(doi.join('; ') || 'Lưu, không đổi')]);
+  lamMoiDanhSach();
   return { ok: true };
+}
+
+/* ======================= TRANG TÍNH "DANH SÁCH PHIẾU" (CHỈ ĐỂ XEM) =======================
+ * Dựng lại từ trang tính Phiếu sau mỗi lần có phiếu mới hoặc cập nhật. Mỗi việc một nhóm cột,
+ * tô màu theo trạng thái và tình trạng thanh toán. Không sửa trực tiếp ở đây: sửa trên trang quản lý. */
+
+const NHOM_DS = [
+  { ten: 'PHIẾU', mau: '#1a5fad', nhat: '#dbe8f8', cot: [
+    ['Mã phiếu', 190], ['Ngày gửi', 118], ['Tòa', 46], ['Căn', 62], ['Họ tên', 150], ['Điện thoại', 102],
+    ['Tư cách', 110], ['Việc cần làm', 150], ['Trạng thái', 108]] },
+  { ten: 'LÀM THẺ', mau: '#1e7d4f', nhat: '#d9f0e3', cot: [['Số thẻ', 58], ['Lý do', 120], ['Người dùng thẻ', 150]] },
+  { ten: 'GỬI XE THÁNG', mau: '#a8650a', nhat: '#fbe9cc', cot: [['Số xe', 54], ['Xe đăng ký mới (loại · biển số · thẻ gắn)', 300]] },
+  { ten: 'GẮN XE / THAY ĐỔI / NGỪNG / HỦY', mau: '#7b3fb0', nhat: '#ecdff8', cot: [
+    ['Gắn xe vào thẻ', 200], ['Thay đổi thông tin xe', 200], ['Ngừng gửi xe', 180], ['Hủy thẻ', 200]] },
+  { ten: 'THANH TOÁN', mau: '#0f766e', nhat: '#d5efec', cot: [
+    ['Phí dự kiến', 96], ['Hình thức', 120], ['Tình trạng thanh toán', 170], ['Phí thực thu', 96], ['Báo đã CK lúc', 118], ['Biên lai', 70]] },
+  { ten: 'XỬ LÝ', mau: '#475569', nhat: '#e2e8f0', cot: [
+    ['Phản hồi cho cư dân', 220], ['Ghi chú nội bộ', 180], ['Người xử lý', 100], ['Cập nhật lúc', 118], ['Ảnh giấy tờ', 90]] }
+];
+const MAU_TT = {
+  'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đang xử lý': ['#fdf3e1', '#a8650a'],
+  'Cần bổ sung': ['#efe2fa', '#7b3fb0'], 'Hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Từ chối': ['#eeeeee', '#666666']
+};
+const MAU_THANH_TOAN = {
+  '✓ Đã thu': ['#e3f4ea', '#1e7d4f'], '💸 Báo đã CK – cần đối soát': ['#c0392b', '#ffffff'],
+  '💵 Tiền mặt – chờ thu': ['#fdf3e1', '#a8650a'], '💳 Chờ chuyển khoản': ['#dbe8f8', '#1a5fad']
+};
+const TEN_NGAN_VIEC = { LAM_THE: 'Làm thẻ', GUI_XE: 'Gửi xe', GAN_XE: 'Gắn xe', DOI_XE: 'Đổi thông tin xe', NGUNG_XE: 'Ngừng gửi xe', HUY_THE: 'Hủy thẻ' };
+
+function tinhTrangTT(r) {
+  const phi = Number(r['Phí dự kiến']) || 0;
+  if (!phi) return '';
+  if (r['Phí thực thu'] !== '' && r['Phí thực thu'] != null) return '✓ Đã thu';
+  if (r['Trạng thái'] === 'Từ chối') return '';
+  if (r['Báo đã chuyển khoản']) return '💸 Báo đã CK – cần đối soát';
+  if (r['Hình thức thanh toán'] === 'Tiền mặt tại VP CSKH') return '💵 Tiền mặt – chờ thu';
+  return '💳 Chờ chuyển khoản';
+}
+
+/** Một dòng của Danh sách phiếu: [giá trị..., [link ảnh], link biên lai]. */
+function dongDanhSach(r) {
+  let ct = {}; try { ct = JSON.parse(r['Chi tiết (JSON)'] || '{}'); } catch (e) { /* để trống */ }
+  const lt = ct.LAM_THE, gx = ct.GUI_XE || [], gn = ct.GAN_XE, dx = ct.DOI_XE, nx = ct.NGUNG_XE, ht = ct.HUY_THE;
+  const viec = Object.keys(TEN_NGAN_VIEC).filter(k => ct[k]).map(k => TEN_NGAN_VIEC[k]).join(' · ') || String(r['Việc cần làm'] || '');
+  const anh = String(r['Ảnh'] || '').split('\n').filter(Boolean);
+  const v = [
+    String(r['Mã phiếu']), r['Thời gian gửi'], r['Tòa'], txt(r['Căn']), r['Họ tên'], txt(r['Số điện thoại']),
+    r['Tư cách'], viec, r['Trạng thái'] || 'Mới',
+    lt ? lt.soThe : '', lt ? lt.lyDo : '',
+    lt ? (lt.nguoiDung || []).map((n, i) => 'Thẻ ' + (i + 1) + ': ' + (n || '–')).join('\n') +
+         ((lt.xeCu || []).length ? '\nGắn xe cũ: ' + lt.xeCu.join(', ') : '') : '',
+    gx.length || '', gx.map((x, i) => (i + 1) + '. ' + x.loai + ' · ' + x.bien + ' · thẻ ' + x.the + (x.ghiChu ? ' (' + x.ghiChu + ')' : '')).join('\n'),
+    gn ? 'Thẻ ' + gn.maThe + ': ' + (gn.bien || []).join(', ') + (gn.ghiChu ? '\n' + gn.ghiChu : '') : '',
+    dx ? dx.bien + ': ' + dx.noiDung : '',
+    nx ? (nx.bien || []).join(', ') + '\ntừ ' + nx.ngay + (nx.maThe ? ' · thẻ ' + nx.maThe : '') : '',
+    ht ? 'Thẻ ' + ht.maThe + ' · từ ' + ht.ngay + '\n' + ht.lyDo + (ht.coXe === 'Có' ? '\n(đang gắn xe)' : '') : '',
+    Number(r['Phí dự kiến']) || '', Number(r['Phí dự kiến']) ? (r['Hình thức thanh toán'] || '') : '', tinhTrangTT(r),
+    r['Phí thực thu'] === '' || r['Phí thực thu'] == null ? '' : Number(r['Phí thực thu']), r['Báo đã chuyển khoản'] || '', '',
+    r['Phản hồi cho cư dân'] || '', r['Ghi chú nội bộ'] || '', r['Người xử lý'] || '', r['Cập nhật lúc'] || '', ''
+  ];
+  return { v: v.map(x => typeof x === 'string' && /^[=+\-@]/.test(x) ? "'" + x : x), anh: anh, bienLai: String(r['Ảnh biên lai'] || '') };
+}
+
+function capNhatDanhSach() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { dungDanhSach(); } finally { lock.releaseLock(); }
+}
+
+function dungDanhSach() {
+  const ss = bangTinh(), nguon = ss.getSheetByName(SH.PHIEU);
+  if (!nguon) return;
+  let sh = ss.getSheetByName(SH.DS);
+  if (!sh) { sh = ss.insertSheet(SH.DS, 0); }
+  const cot = [];
+  NHOM_DS.forEach(g => g.cot.forEach(c => cot.push(c)));
+  const n = cot.length, ci = ten => cot.findIndex(c => c[0] === ten) + 1;
+  if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+
+  const tho = nguon.getLastRow() > 1 ? nguon.getRange(2, 1, nguon.getLastRow() - 1, COT_PHIEU.length).getValues() : [];
+  const dong = tho.filter(v => v[0]).map(v => { const r = {}; COT_PHIEU.forEach((k, i) => r[k] = v[i]); return dongDanhSach(r); }).reverse();
+
+  sh.clear();
+  sh.setConditionalFormatRules([]);
+  sh.getBandings().forEach(b => b.remove());
+  if (sh.getFilter()) sh.getFilter().remove();
+  sh.getRange(1, 1, Math.max(sh.getMaxRows(), 3), n).breakApart();
+
+  /* hàng 1: tên nhóm; hàng 2: tên cột */
+  let c0 = 1;
+  NHOM_DS.forEach(g => {
+    const r = sh.getRange(1, c0, 1, g.cot.length);
+    r.merge().setValue(g.ten).setBackground(g.mau).setFontColor('#ffffff').setFontWeight('bold')
+      .setHorizontalAlignment('center').setVerticalAlignment('middle');
+    sh.getRange(2, c0, 1, g.cot.length).setValues([g.cot.map(c => c[0])]).setBackground(g.nhat)
+      .setFontWeight('bold').setFontColor('#14213d').setWrap(true).setVerticalAlignment('middle').setHorizontalAlignment('center');
+    c0 += g.cot.length;
+  });
+  sh.setRowHeight(1, 26); sh.setRowHeight(2, 38);
+  cot.forEach((c, i) => sh.setColumnWidth(i + 1, c[1]));
+  sh.setFrozenRows(2); sh.setFrozenColumns(4);
+
+  const soDong = dong.length;
+  if (soDong) {
+    const vung = sh.getRange(3, 1, soDong, n);
+    vung.setValues(dong.map(d => d.v));
+    vung.setVerticalAlignment('top').setWrap(true).setFontSize(10);
+    vung.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false);
+    sh.getRange(3, ci('Mã phiếu'), soDong, 1).setFontFamily('Roboto Mono').setFontWeight('bold');
+    ['Ngày gửi', 'Báo đã CK lúc', 'Cập nhật lúc'].forEach(t => sh.getRange(3, ci(t), soDong, 1).setNumberFormat('dd/MM/yyyy HH:mm'));
+    ['Phí dự kiến', 'Phí thực thu'].forEach(t => sh.getRange(3, ci(t), soDong, 1).setNumberFormat('#,##0"đ"').setHorizontalAlignment('right'));
+    ['Tòa', 'Căn', 'Số thẻ', 'Số xe', 'Trạng thái', 'Tình trạng thanh toán'].forEach(t =>
+      sh.getRange(3, ci(t), soDong, 1).setHorizontalAlignment('center'));
+    ['Số thẻ', 'Số xe', 'Trạng thái', 'Tình trạng thanh toán'].forEach(t => sh.getRange(3, ci(t), soDong, 1).setFontWeight('bold'));
+    sh.getRange(3, ci('Căn'), soDong, 1).setNumberFormat('@');
+    sh.getRange(3, ci('Điện thoại'), soDong, 1).setNumberFormat('@');
+
+    /* ảnh giấy tờ và biên lai: chữ có gắn link */
+    if (SpreadsheetApp.newRichTextValue) {
+      const rt = (links, nhan) => {
+        if (!links.length) return SpreadsheetApp.newRichTextValue().setText('').build();
+        const phan = links.map((l, i) => nhan + (links.length > 1 ? ' ' + (i + 1) : ''));
+        const b = SpreadsheetApp.newRichTextValue().setText(phan.join('\n'));
+        let p = 0; phan.forEach((t, i) => { b.setLinkUrl(p, p + t.length, links[i]); p += t.length + 1; });
+        return b.build();
+      };
+      sh.getRange(3, ci('Ảnh giấy tờ'), soDong, 1).setRichTextValues(dong.map(d => [rt(d.anh, 'Ảnh')]));
+      sh.getRange(3, ci('Biên lai'), soDong, 1).setRichTextValues(dong.map(d => [rt(d.bienLai ? [d.bienLai] : [], 'Xem')]));
+    }
+
+    /* màu theo trạng thái và thanh toán */
+    const luat = [];
+    const mau = (cotTen, bang) => Object.keys(bang).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo(k).setBackground(bang[k][0]).setFontColor(bang[k][1]).setRanges([sh.getRange(3, ci(cotTen), soDong, 1)]).build()));
+    mau('Trạng thái', MAU_TT);
+    mau('Tình trạng thanh toán', MAU_THANH_TOAN);
+    /* cả dòng nhạt màu khi phiếu đã xong hoặc bị từ chối */
+    const chuCot = c => { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - 1) / 26); } return s; };
+    const cTT = chuCot(ci('Trạng thái'));
+    luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($' + cTT + '3="Hoàn thành",$' + cTT + '3="Từ chối")')
+      .setFontColor('#8a94a6').setRanges([sh.getRange(3, 1, soDong, ci('Trạng thái') - 1), sh.getRange(3, ci('Trạng thái') + 1, soDong, n - ci('Trạng thái'))]).build());
+    sh.setConditionalFormatRules(luat);
+    sh.getRange(2, 1, soDong + 1, n).createFilter();
+  }
+  /* viền mảnh giữa các nhóm cột */
+  c0 = 1;
+  NHOM_DS.forEach(g => { sh.getRange(1, c0, soDong + 2, 1).setBorder(null, true, null, null, null, null, g.mau, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); c0 += g.cot.length; });
+  sh.getRange(2, 1, 1, n).setBorder(null, null, true, null, null, null, '#94a3b8', SpreadsheetApp.BorderStyle.SOLID);
+  /* nhắc không sửa trực tiếp */
+  if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
+    sh.protect().setDescription('Chỉ để xem. Sửa phiếu trên trang quản lý.').setWarningOnly(true);
+  }
+}
+
+/** Gọi sau mỗi thay đổi; lỗi định dạng không được làm hỏng việc chính. */
+function lamMoiDanhSach() { try { capNhatDanhSach(); } catch (e) { Logger.log('Không dựng được Danh sách phiếu: ' + e); } }
+
+/** Trang tính Xe: tô màu cột Việc và Trạng thái, cố định tiêu đề, cân độ rộng cột. */
+function lamDepXe() {
+  const sx = bangTinh().getSheetByName(SH.XE);
+  if (!sx) return;
+  const rong = [190, 118, 46, 62, 150, 210, 110, 140, 100, 200, 100];
+  rong.forEach((w, i) => sx.setColumnWidth(i + 1, w));
+  sx.getRange(1, 1, 1, COT_XE.length).setBackground('#a8650a').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+  sx.setFrozenRows(1);
+  sx.getRange('B:B').setNumberFormat('dd/MM/yyyy HH:mm');
+  const n = Math.max(sx.getMaxRows() - 1, 1);
+  const viec = { 'Đăng ký gửi mới': ['#fbe9cc', '#a8650a'], 'Gắn vào thẻ mới': ['#d9f0e3', '#1e7d4f'], 'Gắn vào thẻ đang dùng': ['#d9f0e3', '#1e7d4f'],
+    'Ngừng gửi': ['#fbeae8', '#c0392b'], 'Thay đổi thông tin': ['#ecdff8', '#7b3fb0'] };
+  const luat = [];
+  Object.keys(viec).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
+    .setBackground(viec[k][0]).setFontColor(viec[k][1]).setRanges([sx.getRange(2, 5, n, 1)]).build()));
+  Object.keys(MAU_TT).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
+    .setBackground(MAU_TT[k][0]).setFontColor(MAU_TT[k][1]).setRanges([sx.getRange(2, 11, n, 1)]).build()));
+  sx.setConditionalFormatRules(luat);
 }
 
 /* ======================= TIỆN ÍCH ======================= */

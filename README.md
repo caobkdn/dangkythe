@@ -93,6 +93,7 @@ Muốn tòa nào có giá riêng thì thêm một dòng `Phí xe tháng: <loại
 
 | Trang tính | Nội dung |
 |---|---|
+| **Danh sách phiếu** | **Trang để xem**, mới nhất lên đầu, tách cột theo nhóm: Phiếu · Làm thẻ (số thẻ, lý do, người dùng) · Gửi xe tháng (số xe, loại · biển số · thẻ gắn) · Gắn xe / Thay đổi / Ngừng / Hủy · Thanh toán · Xử lý. Tô màu theo trạng thái và tình trạng thanh toán; có bộ lọc. Tự dựng lại sau mỗi phiếu mới hoặc cập nhật. Không sửa trực tiếp ở đây |
 | Phiếu | Mỗi phiếu một dòng: người đăng ký, việc cần làm, tóm tắt, phí, ảnh, trạng thái, phản hồi |
 | Xe | Mỗi xe một dòng, để bộ phận bãi xe lọc theo biển số hoặc theo việc (gửi mới, gắn thẻ, ngừng gửi…) |
 | Căn hộ | Danh sách căn hợp lệ |
