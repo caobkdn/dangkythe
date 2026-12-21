@@ -110,6 +110,7 @@ function caiDat() {
   if (!props.getProperty('ADMIN_KEY')) props.setProperty('ADMIN_KEY', Utilities.getUuid().slice(0, 12));
   thuMucAnh();
   lamDepXe();
+  lamDepPhieu();
   capNhatDanhSach();
   try { caiTriggerSua(); } catch (e) { Logger.log('Chưa cài được trigger khi sửa Sheet: ' + e); }
   Logger.log('Đã cài đặt. Mật khẩu trang quản lý (ADMIN_KEY): ' + props.getProperty('ADMIN_KEY'));
@@ -566,7 +567,13 @@ function dongDanhSach(r) {
 function capNhatDanhSach() {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  try { dungDanhSach(); } finally { lock.releaseLock(); }
+  try { dungDanhSach(); doDongMoi(); } finally { lock.releaseLock(); }
+}
+
+/** Dòng mới ở trang tính Phiếu: giữ cao đều như các dòng cũ. */
+function doDongMoi() {
+  try { const sp = bangTinh().getSheetByName(SH.PHIEU); if (sp && sp.getLastRow() > 1) sp.setRowHeightsForced(2, sp.getLastRow() - 1, 26); }
+  catch (e) { /* chỉ là định dạng */ }
 }
 
 function dungDanhSach() {
@@ -731,6 +738,73 @@ function xuLySua(e) {
 
 /** Gọi sau mỗi thay đổi; lỗi định dạng không được làm hỏng việc chính. */
 function lamMoiDanhSach() { try { capNhatDanhSach(); } catch (e) { Logger.log('Không dựng được Danh sách phiếu: ' + e); } }
+
+/* ======================= TRANG TÍNH "PHIẾU" (DỮ LIỆU GỐC): CHỈ ĐỊNH DẠNG, KHÔNG ĐỔI CỘT =======================
+ * Tô màu tiêu đề theo nhóm, cân cột, dòng cao đều, màu theo trạng thái / tòa / thanh toán, ẩn cột JSON.
+ * Không chèn hàng hay cột, không sắp xếp: hệ thống đọc theo thứ tự cột và hàng 1 là tiêu đề. */
+const NHOM_PHIEU = [
+  { mau: '#1a5fad', cot: [['Mã phiếu', 180], ['Thời gian gửi', 120], ['Tòa', 50], ['Căn', 60]] },
+  { mau: '#14213d', cot: [['Họ tên', 160], ['Số điện thoại', 105], ['Tư cách', 115]] },
+  { mau: '#1e7d4f', cot: [['Việc cần làm', 170], ['Tóm tắt', 300], ['Phí dự kiến', 95], ['Ảnh', 70]] },
+  { mau: '#7b3fb0', cot: [['Trạng thái', 110], ['Phản hồi cho cư dân', 220], ['Ghi chú nội bộ', 180], ['Phí thực thu', 95],
+    ['Người xử lý', 105], ['Cập nhật lúc', 120]] },
+  { mau: '#94a3b8', cot: [['Chi tiết (JSON)', 80]] },
+  { mau: '#0f766e', cot: [['Hình thức thanh toán', 140], ['Báo đã chuyển khoản', 125], ['Ảnh biên lai', 90]] }
+];
+const MAU_TOA = { W1: ['#dbe8f8', '#1a5fad'], W2: ['#e3f4ea', '#1e7d4f'], W3: ['#fdf3e1', '#a8650a'], W4: ['#efe2fa', '#7b3fb0'] };
+
+function lamDepPhieu() {
+  const sp = bangTinh().getSheetByName(SH.PHIEU);
+  if (!sp) return;
+  const n = COT_PHIEU.length, ci = t => COT_PHIEU.indexOf(t) + 1;
+  const soDong = Math.max(sp.getMaxRows() - 1, 1), cuoi = Math.max(sp.getLastRow() - 1, 1);
+  /* tiêu đề: mỗi nhóm một màu, chữ trắng */
+  NHOM_PHIEU.forEach(g => g.cot.forEach(c => {
+    const k = ci(c[0]); if (k < 1) return;
+    sp.getRange(1, k).setBackground(g.mau);
+    sp.setColumnWidth(k, c[1]);
+  }));
+  sp.getRange(1, 1, 1, n).setFontColor('#ffffff').setFontWeight('bold').setWrap(true)
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sp.getRange(1, ci('Trạng thái')).setBackground('#c0392b');
+  sp.setRowHeight(1, 40);
+  sp.setFrozenRows(1); sp.setFrozenColumns(ci('Căn'));
+  /* thân bảng: chữ 10, căn giữa theo chiều dọc, dòng cao đều, xen kẽ trắng / xám nhạt */
+  const than = sp.getRange(2, 1, soDong, n);
+  than.setFontSize(10).setVerticalAlignment('middle').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
+  sp.getBandings().forEach(b => b.remove());
+  than.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false);
+  if (sp.getLastRow() > 1) sp.setRowHeightsForced(2, cuoi, 26);
+  sp.getRange(2, ci('Mã phiếu'), soDong, 1).setFontFamily('Roboto Mono').setFontWeight('bold').setFontColor('#14213d');
+  ['Thời gian gửi', 'Cập nhật lúc', 'Báo đã chuyển khoản'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('dd/MM/yyyy HH:mm').setHorizontalAlignment('center'));
+  ['Phí dự kiến', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('#,##0"đ"').setHorizontalAlignment('right'));
+  ['Tòa', 'Căn', 'Trạng thái', 'Hình thức thanh toán'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setHorizontalAlignment('center'));
+  ['Tòa', 'Trạng thái', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setFontWeight('bold'));
+  /* ranh giới giữa các nhóm cột */
+  NHOM_PHIEU.forEach(g => { const k = ci(g.cot[0][0]); if (k > 1) sp.getRange(1, k, soDong + 1, 1)
+    .setBorder(null, true, null, null, null, null, g.mau, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
+  sp.hideColumns(ci('Chi tiết (JSON)'));
+  /* màu theo nội dung */
+  const chuCot = c => { let x = ''; while (c > 0) { const m = (c - 1) % 26; x = String.fromCharCode(65 + m) + x; c = Math.floor((c - 1) / 26); } return x; };
+  const o = t => sp.getRange(2, ci(t), soDong, 1), luat = [];
+  const theoChu = (t, bang) => Object.keys(bang).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo(k).setBackground(bang[k][0]).setFontColor(bang[k][1]).setRanges([o(t)]).build()));
+  const cTT = chuCot(ci('Trạng thái')), cThu = chuCot(ci('Phí thực thu')), cCK = chuCot(ci('Báo đã chuyển khoản')), cPhi = chuCot(ci('Phí dự kiến'));
+  /* phiếu đã xong / từ chối: cả dòng chữ xám, để phiếu còn tồn nổi lên */
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($' + cTT + '2="Hoàn thành",$' + cTT + '2="Từ chối")')
+    .setFontColor('#9aa3b2').setRanges([sp.getRange(2, 1, soDong, ci('Trạng thái') - 1), sp.getRange(2, ci('Trạng thái') + 1, soDong, n - ci('Trạng thái'))]).build());
+  theoChu('Trạng thái', MAU_TT);
+  theoChu('Tòa', MAU_TOA);
+  /* thanh toán: báo đã CK mà chưa ghi phí thực thu → đỏ (cần đối soát); đã thu → xanh */
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND($' + cCK + '2<>"",$' + cThu + '2="",$' + cTT + '2<>"Từ chối")')
+    .setBackground('#c0392b').setFontColor('#ffffff').setRanges([o('Báo đã chuyển khoản')]).build());
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + cThu + '2<>""')
+    .setBackground('#e3f4ea').setFontColor('#1e7d4f').setRanges([o('Phí thực thu')]).build());
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(N($' + cPhi + '2)>0,$' + cThu + '2="",$' + cTT + '2<>"Từ chối")')
+    .setBackground('#fdf3e1').setFontColor('#a8650a').setRanges([o('Phí dự kiến')]).build());
+  theoChu('Hình thức thanh toán', { 'Chuyển khoản': ['#dbe8f8', '#1a5fad'], 'Tiền mặt tại VP CSKH': ['#fdf3e1', '#a8650a'] });
+  sp.setConditionalFormatRules(luat);
+}
 
 /** Trang tính Xe: tô màu cột Việc và Trạng thái, cố định tiêu đề, cân độ rộng cột. */
 function lamDepXe() {

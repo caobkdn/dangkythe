@@ -79,7 +79,7 @@ function makeEnv() {
       newConditionalFormatRule: chuoi,
       newRichTextValue: () => { const o = { t: '', links: [] }; return boc(Object.assign(o, { setText(x) { o.t = x; return o; },
         setLinkUrl(a, b, u) { o.links.push(u); return o; }, build() { return { text: o.t, links: o.links }; } })); },
-      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }, BorderStyle: { SOLID: 1, SOLID_MEDIUM: 2 }, ProtectionType: { SHEET: 'SHEET' } },
+      BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }, WrapStrategy: { CLIP: 'CLIP' }, BorderStyle: { SOLID: 1, SOLID_MEDIUM: 2 }, ProtectionType: { SHEET: 'SHEET' } },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1),
       newTrigger: fn => ({ forSpreadsheet: id => ({ onEdit: () => ({ create: () => { const t = { fn, id, getHandlerFunction: () => fn }; triggers.push(t); return t; } }) }) }) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
