@@ -914,6 +914,18 @@ function qlCapThe(key, ma, nguoi, tenChu) {
   return kq;
 }
 
+/** Nhập Kho thẻ lần đầu từ một Google Sheet khác (bản chuyển từ Kho-the-W1-W4.xlsx). Không ghi đè Kho thẻ đã có dữ liệu. */
+function nhapKhoThe(fileId) {
+  const ss = bangTinh(), cu = ss.getSheetByName(SH.KHO);
+  if (cu && cu.getLastRow() > 1) throw new Error('Kho thẻ đã có dữ liệu, không nhập đè.');
+  if (cu) ss.deleteSheet(cu);
+  const nguon = SpreadsheetApp.openById(fileId).getSheets()[0];
+  const moi = nguon.copyTo(ss); moi.setName(SH.KHO);
+  lamDepKho();
+  Logger.log('Đã nhập Kho thẻ: ' + (moi.getLastRow() - 1) + ' thẻ.');
+}
+function nhapKhoTheLanDau() { nhapKhoThe('1skrtRAxl4E5fNG5gz6ODojAzyCCSulUyqMrM2tIBQ_0'); }
+
 /** Định dạng trang tính Kho thẻ: tiêu đề, danh sách chọn Tình trạng, màu, cột chữ. Chạy trong caiDat. */
 function lamDepKho() {
   const s = bangTinh().getSheetByName(SH.KHO);
