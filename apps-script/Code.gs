@@ -366,6 +366,7 @@ function guiPhieu(d) {
     const tach = tachCot(ct);
     Object.keys(tach).forEach(k => dong[k] = COT_TACH.indexOf(k) >= 0 ? txt(tach[k]) : tach[k]);
     dong['Tình trạng thanh toán'] = tinhTrangTT(dong);
+    dong['Tên chủ nhà'] = txt(tenChuTuKho(toa, can));   // tự lấy tên chủ nhà từ thẻ cũ của căn (nội bộ)
     const sp = sheet(SH.PHIEU);
     sp.appendRow(COT_PHIEU.map(k => dong[k]));
     try { sp.setRowHeightsForced(sp.getLastRow(), 1, 22); } catch (e) { /* chỉ là định dạng */ }
@@ -523,6 +524,8 @@ function qlCapNhat(key, ma, u) {
   if (u.tenChu !== undefined && chu(u.tenChu, 60) !== String(p.r['Tên chủ nhà'] || '')) doi.push('Tên chủ nhà: ' + chu(u.tenChu, 60));
   sheet(SH.NK).appendRow([new Date(), p.r['Mã phiếu'], txt(nguoi), txt(doi.join('; ') || 'Lưu, không đổi')]);
   tinhLaiDong(p.dong);
+  if (u.tenChu !== undefined && chu(u.tenChu, 60) && chu(u.tenChu, 60) !== String(p.r['Tên chủ nhà'] || '') && String(p.r['Thẻ đã cấp'] || ''))
+    doiTenTheoPhieu(Object.assign({}, p.r, { 'Tên chủ nhà': chu(u.tenChu, 60) }));
   const kq = theoTrangThai(p.dong, nguoi);
   return { ok: true, theCap: kq.theCap || '', canhBao: kq.canhBao || '' };
 }
@@ -799,6 +802,18 @@ function khoThe() {
   return { s: s, v: v, o: o, dat: dat };
 }
 
+/** Tên chủ nhà của căn lấy từ thẻ cũ (số thẻ nhỏ nhất) trong Kho thẻ. Không có Kho hoặc căn chưa có thẻ thì trả ''. */
+function tenChuTuKho(toa, can) {
+  try {
+    if (!bangTinh().getSheetByName(SH.KHO)) return '';
+    const k = khoThe(), so = i => Number(String(k.o(i, 'Số thẻ')).replace(/\D/g, '')) || 0;
+    const ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Tòa')).trim().toUpperCase() === toa &&
+      String(k.o(i, 'Tình trạng')) === 'Đã cấp' && chuanCan(k.o(i, 'Căn')) === can && chu(k.o(i, 'Tên chủ nhà'), 60))
+      .sort((a, b) => so(a) - so(b));
+    return ds.length ? chu(k.o(ds[0], 'Tên chủ nhà'), 60) : '';
+  } catch (e) { return ''; }
+}
+
 /** Tên trên danh sách: thẻ thứ 1 ghi tên, thẻ thứ 2 ghi "Tên 1", thẻ thứ 3 ghi "Tên 2"… */
 function tenTheoThu(ten, thu) { return thu <= 1 ? ten : ten + ' ' + (thu - 1); }
 
@@ -823,7 +838,9 @@ function capThe(dong, nguoi) {
     let ten = chu(r['Tên chủ nhà'], 60);
     if (!ten && cuaCan.length) ten = chu(k.o(cuaCan[0], 'Tên chủ nhà'), 60);
     if (!ten && r['Tư cách'] === 'Chủ sở hữu') ten = chu(r['Họ tên'], 60);
-    if (!ten) return { canhBao: 'Chưa cấp thẻ: căn ' + toa + '-' + can + ' chưa có thẻ cũ trong Kho thẻ và người đăng ký không phải chủ sở hữu. Điền "Tên chủ nhà" rồi lưu lại.' };
+    let tam = false;   // căn mới, người đăng ký không phải chủ: cấp theo tên người đăng ký, chờ điền tên chủ nhà
+    if (!ten) { ten = chu(r['Họ tên'], 60); tam = true; }
+    if (!ten) return { canhBao: 'Chưa cấp thẻ: phiếu không có họ tên.' };
     const daCo = Math.max(cuaCan.length, cuaCan.reduce((m, i) => Math.max(m, Number(k.o(i, 'Thẻ thứ')) || 0), 0));
     const trong = idx.filter(i => cungToa(i) && String(k.o(i, 'Tình trạng')) === 'Trống').sort((a, b) => soThe(a) - soThe(b));
     if (trong.length < so) return { canhBao: 'Chưa cấp thẻ: Kho thẻ ' + toa + ' chỉ còn ' + trong.length + ' thẻ trống, phiếu cần ' + so + ' thẻ.' };
@@ -831,7 +848,9 @@ function capThe(dong, nguoi) {
     trong.slice(0, so).forEach((i, j) => {
       const thu = daCo + j + 1, tenDs = tenTheoThu(ten, thu);
       const gc = [String(k.o(i, 'Ghi chú') || '')].concat('[' + ma + '] ' + lt.lyDo +
-        ((lt.nguoiDung || [])[j] ? ' · người dùng: ' + lt.nguoiDung[j] : '')).filter(Boolean).join('\n');
+        ' · người đăng ký: ' + chu(r['Họ tên'], 60) + ' (' + chu(r['Tư cách'], 60) + ')' +
+        ((lt.nguoiDung || [])[j] ? ' · người dùng: ' + lt.nguoiDung[j] : '') +
+        (tam ? ' · TÊN TẠM, chờ điền Tên chủ nhà' : '')).filter(Boolean).join('\n');
       k.dat(i, 'Tình trạng', 'Đã cấp'); k.dat(i, 'Căn', txt(can)); k.dat(i, 'Tên chủ nhà', txt(ten));
       k.dat(i, 'Thẻ thứ', thu); k.dat(i, 'Tên trên danh sách', txt(tenDs)); k.dat(i, 'Chưa nhận thẻ', 'x');
       k.dat(i, 'Ngày cấp', homNay); k.dat(i, 'Mã phiếu', ma); k.dat(i, 'Ghi chú', txt(gc));
@@ -839,9 +858,10 @@ function capThe(dong, nguoi) {
     });
     const theCap = ds.join(', ');
     sp.getRange(dong, COT_PHIEU.indexOf('Thẻ đã cấp') + 1).setValue(txt(theCap));
-    if (!chu(r['Tên chủ nhà'], 60)) sp.getRange(dong, COT_PHIEU.indexOf('Tên chủ nhà') + 1).setValue(txt(ten));
-    sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Tự cấp thẻ trống: ' + nk.join(', '))]);
-    return { theCap: theCap };
+    if (!chu(r['Tên chủ nhà'], 60) && !tam) sp.getRange(dong, COT_PHIEU.indexOf('Tên chủ nhà') + 1).setValue(txt(ten));
+    sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Tự cấp thẻ trống: ' + nk.join(', ') + (tam ? ' (tên tạm theo người đăng ký)' : ''))]);
+    return tam ? { theCap: theCap, canhBao: 'Đã cấp thẻ ' + theCap + ' theo tên người đăng ký vì căn ' + toa + '-' + can +
+      ' chưa có tên chủ nhà. Điền "Tên chủ nhà" rồi lưu lại để đổi tên trong Kho thẻ.' } : { theCap: theCap };
   } finally { lock.releaseLock(); }
 }
 
@@ -880,6 +900,7 @@ function doiTenTheoPhieu(r) {
   k.v.forEach((x, i) => {
     if (String(k.o(i, 'Mã phiếu')) !== ma) return;
     k.dat(i, 'Tên chủ nhà', txt(ten)); k.dat(i, 'Tên trên danh sách', txt(tenTheoThu(ten, Number(k.o(i, 'Thẻ thứ')) || 1)));
+    k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').replace(' · TÊN TẠM, chờ điền Tên chủ nhà', '')));
   });
 }
 

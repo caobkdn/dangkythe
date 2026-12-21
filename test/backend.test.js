@@ -329,6 +329,7 @@ const khoTheo = (e, so) => { const k = e._sheets['Kho thẻ']; const r = k.rows.
 t('chuyển BPKT → tự lấy thẻ trống số nhỏ nhất của tòa, đặt tên theo chủ nhà + số thứ tự', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY;
   const r = phieuThe(e, '1205', 2); assert(r.ok, r.error);
+  { const sp = e._sheets['Phiếu']; assert.strictEqual(sp.rows.find(x => x[0] === r.data.ma)[sp.rows[0].indexOf('Tên chủ nhà')], 'Trần Văn A', 'tự điền tên chủ nhà khi gửi phiếu'); }
   const u = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]); assert(u.ok, u.error);
   assert.strictEqual(u.data.theCap, '10596, 10598', 'bỏ qua thẻ Không dùng và thẻ tòa khác');
   const a = khoTheo(e, 10596), b = khoTheo(e, 10598);
@@ -355,11 +356,13 @@ t('từ chối → thẻ chưa giao trả về kho; căn mới không phải ch�
   const e = moiKho(), key = e._props.ADMIN_KEY;
   const r = phieuThe(e, '0205', 1);
   const u = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
-  assert(u.ok && /Tên chủ nhà/.test(u.data.canhBao), JSON.stringify(u));
-  assert.strictEqual(khoTheo(e, 10596)['Tình trạng'], 'Trống');
+  assert(u.ok && /Tên chủ nhà/.test(u.data.canhBao) && u.data.theCap === '10596', JSON.stringify(u));
+  assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Nguyễn Thị Thuê', 'tên tạm theo người đăng ký');
+  assert(/TÊN TẠM/.test(khoTheo(e, 10596)['Ghi chú']));
   const u2 = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan', tenChu: 'Lê Thị B' }]);
-  assert.strictEqual(u2.data.theCap, '10596');
+  assert.strictEqual(u2.data.theCap, '10596'); assert(!u2.data.canhBao);
   assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Lê Thị B', 'thẻ đầu tiên của căn: không thêm số');
+  assert(!/TÊN TẠM/.test(khoTheo(e, 10596)['Ghi chú'])); assert(/người đăng ký: Nguyễn Thị Thuê \(Người thuê\)/.test(khoTheo(e, 10596)['Ghi chú']));
   post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Từ chối', nguoi: 'Lan' }]);
   const a = khoTheo(e, 10596);
   assert.deepStrictEqual([a['Tình trạng'], a['Căn'], a['Mã phiếu'], a['Ghi chú']], ['Trống', '', '', '']);
@@ -373,6 +376,7 @@ t('chủ sở hữu tự đăng ký căn mới: lấy họ tên làm tên chủ 
   assert.strictEqual(post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã hoàn thành', nguoi: 'Lan' }]).data.theCap, '10596');
   assert.strictEqual(khoTheo(e, 10596)['Tên chủ nhà'], 'Nguyễn Thị Thuê');
   const r2 = phieuThe(e, '1205', 5);
+  assert(!/Tên chủ nhà/.test(JSON.stringify(post(e, 'traCuu', [r2.data.ma, '3444']).data)));
   const u = post(e, 'qlCapNhat', [key, r2.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
   assert(/chỉ còn 2 thẻ trống/.test(u.data.canhBao), u.data.canhBao);
   assert.strictEqual(khoTheo(e, 10598)['Tình trạng'], 'Trống');
