@@ -57,6 +57,12 @@ const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà
 const TT_KHO = ['Trống', 'Đã cấp', 'Cần xem', 'Không dùng'];
 /** Từ các trạng thái này trở đi, phiếu làm thẻ được tự cấp thẻ trống (nếu chưa cấp). */
 const TT_CAP_THE = ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
+/** Nguồn thẻ trống của từng tòa (theo BQLTN 21/12/2026): mỗi tòa lấy thẻ "Trống" trong danh sách tòa nào, mã thẻ 10 số bắt đầu bằng gì.
+ *  W2 lấy thẻ của danh sách W3 có mã 10 số bắt đầu bằng 4. W3 hiện chưa có nguồn. Tòa không ghi ở đây: lấy danh sách của chính tòa. */
+const NGUON_THE = {
+  W2: [{ ds: 'W3', dau10: '4' }],
+  W3: []
+};
 
 const MAC_DINH = {
   'Tên BQL': 'Ban Quản lý tòa nhà West Sky',
@@ -842,15 +848,22 @@ function capThe(dong, nguoi) {
     if (!ten) { ten = chu(r['Họ tên'], 60); tam = true; }
     if (!ten) return { canhBao: 'Chưa cấp thẻ: phiếu không có họ tên.' };
     const daCo = Math.max(cuaCan.length, cuaCan.reduce((m, i) => Math.max(m, Number(k.o(i, 'Thẻ thứ')) || 0), 0));
-    const trong = idx.filter(i => cungToa(i) && String(k.o(i, 'Tình trạng')) === 'Trống').sort((a, b) => soThe(a) - soThe(b));
-    if (trong.length < so) return { canhBao: 'Chưa cấp thẻ: Kho thẻ ' + toa + ' chỉ còn ' + trong.length + ' thẻ trống, phiếu cần ' + so + ' thẻ.' };
+    const nguon = NGUON_THE[toa] || [{ ds: toa }];
+    const hopNguon = i => nguon.some(n => String(k.o(i, 'Tòa')).trim().toUpperCase() === n.ds &&
+      (!n.dau10 || String(k.o(i, 'Mã thẻ 10 số') || '').indexOf(n.dau10) === 0));
+    const trong = idx.filter(i => String(k.o(i, 'Tình trạng')) === 'Trống' && hopNguon(i)).sort((a, b) => soThe(a) - soThe(b));
+    if (trong.length < so) return { canhBao: 'Chưa cấp thẻ: ' + (nguon.length ? 'nguồn thẻ của ' + toa + ' (' +
+      nguon.map(n => 'danh sách ' + n.ds + (n.dau10 ? ', mã 10 số đầu ' + n.dau10 : '')).join('; ') + ') chỉ còn ' + trong.length :
+      toa + ' chưa có nguồn thẻ trống') + ', phiếu cần ' + so + ' thẻ.' };
     const homNay = new Date(), ds = [], nk = [], tg = [];
     trong.slice(0, so).forEach((i, j) => {
       const thu = daCo + j + 1, tenDs = tenTheoThu(ten, thu);
       const gc = [String(k.o(i, 'Ghi chú') || '')].concat('[' + ma + '] ' + lt.lyDo +
         ' · người đăng ký: ' + chu(r['Họ tên'], 60) + ' (' + chu(r['Tư cách'], 60) + ')' +
         ((lt.nguoiDung || [])[j] ? ' · người dùng: ' + lt.nguoiDung[j] : '') +
-        (tam ? ' · TÊN TẠM, chờ điền Tên chủ nhà' : '')).filter(Boolean).join('\n');
+        (tam ? ' · TÊN TẠM, chờ điền Tên chủ nhà' : '') +
+        (String(k.o(i, 'Tòa')).trim().toUpperCase() !== toa ? ' · lấy từ danh sách ' + String(k.o(i, 'Tòa')).trim().toUpperCase() : '')).filter(Boolean).join('\n');
+      if (String(k.o(i, 'Tòa')).trim().toUpperCase() !== toa) k.dat(i, 'Tòa', toa);   // thẻ mượn danh sách tòa khác: ghi theo tòa của căn
       k.dat(i, 'Tình trạng', 'Đã cấp'); k.dat(i, 'Căn', txt(can)); k.dat(i, 'Tên chủ nhà', txt(ten));
       k.dat(i, 'Thẻ thứ', thu); k.dat(i, 'Tên trên danh sách', txt(tenDs)); k.dat(i, 'Chưa nhận thẻ', 'x');
       k.dat(i, 'Ngày cấp', homNay); k.dat(i, 'Mã phiếu', ma); k.dat(i, 'Ghi chú', txt(gc));
@@ -880,6 +893,8 @@ function traThe(r, nguoi) {
     const k = khoThe(), tra = [];
     k.v.forEach((x, i) => {
       if (String(k.o(i, 'Mã phiếu')) !== ma || String(k.o(i, 'Chưa nhận thẻ')).toLowerCase() !== 'x') return;
+      const goc = /lấy từ danh sách (W\d)/.exec(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') === 0).join(' '));
+      if (goc) k.dat(i, 'Tòa', goc[1]);   // trả về danh sách gốc
       ['Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu'].forEach(c => k.dat(i, c, ''));
       k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') !== 0).join('\n')));
       k.dat(i, 'Tình trạng', 'Trống');

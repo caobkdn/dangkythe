@@ -380,7 +380,7 @@ t('chủ sở hữu tự đăng ký căn mới: lấy họ tên làm tên chủ 
   const r2 = phieuThe(e, '1205', 5);
   assert(!/Tên chủ nhà/.test(JSON.stringify(post(e, 'traCuu', [r2.data.ma, '3444']).data)));
   const u = post(e, 'qlCapNhat', [key, r2.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
-  assert(/chỉ còn 2 thẻ trống/.test(u.data.canhBao), u.data.canhBao);
+  assert(/chỉ còn 2, phiếu cần 5/.test(u.data.canhBao), u.data.canhBao);
   assert.strictEqual(khoTheo(e, 10598)['Tình trạng'], 'Trống');
   const n = post(e, 'qlCapThe', [key, r2.data.ma, 'Lan']); assert(!n.ok && /chỉ còn 2/.test(n.error));
 });
@@ -395,6 +395,23 @@ t('sửa trên Sheet: đổi Trạng thái sang Đã chuyển BPKT cũng tự c�
   sp.rows[i][c('Tên chủ nhà')] = 'Trần Thị C';
   e.khiSuaSheet(suKien('Phiếu', i + 1, c('Tên chủ nhà') + 1, 'Trần Văn A'));
   assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Trần Thị C 2');
+});
+
+t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
+  const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
+  k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
+    dongKho({ 'Tòa': 'W3', 'Số thẻ': 30702, 'Tình trạng': 'Trống', 'Mã thẻ 8 số': '07524133', 'Mã thẻ 10 số': '4235382565' }));
+  const g = (toa, can) => post(e, 'guiPhieu', [{ toa: toa, can: can, ten: 'Chủ Nhà X', sdt: '0905333444', tuCach: 'Chủ sở hữu',
+    camKet: [true, true, true], viec: ['LAM_THE'], lamThe: { lyDo: 'Làm thẻ lần đầu', soThe: 1, nguoiDung: [] }, thanhToan: 'Tiền mặt tại VP CSKH' }]);
+  const r = g('W2', '0501');
+  const u = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
+  assert.strictEqual(u.data.theCap, '30702', 'không lấy 20056 của W2, không lấy 30698 (đầu 0)');
+  const a = khoTheo(e, 30702); assert.strictEqual(a['Tòa'], 'W2'); assert(/lấy từ danh sách W3/.test(a['Ghi chú']));
+  assert.strictEqual(khoTheo(e, 20056)['Tình trạng'], 'Trống');
+  const r3 = g('W3', '0501');
+  assert(/W3 chưa có nguồn thẻ trống/.test(post(e, 'qlCapNhat', [key, r3.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]).data.canhBao));
+  post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Từ chối', nguoi: 'Lan' }]);
+  const b = khoTheo(e, 30702); assert.deepStrictEqual([b['Tòa'], b['Tình trạng'], b['Ghi chú']], ['W3', 'Trống', '']);
 });
 
 t('chuẩn hóa căn: 212A → 0212A, 12A12B, W030912 → 0912', () => {
