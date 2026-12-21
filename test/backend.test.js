@@ -217,7 +217,7 @@ t('chuyển trang tính Phiếu cấu trúc cũ sang cột tách sẵn, có sao 
   e6._sheets['Danh sách phiếu'] = s6.constructor ? new s6.constructor('Danh sách phiếu') : {};
   e6.caiDat();
   const hd = e6._sheets['Phiếu'].rows[0], r = e6._sheets['Phiếu'].rows[1], c = k => hd.indexOf(k);
-  assert.strictEqual(hd.length, 31); assert.strictEqual(hd[8], 'Trạng thái');
+  assert.strictEqual(hd.length, 33); assert.strictEqual(hd[8], 'Trạng thái');
   assert.strictEqual(r[c('Căn')], '0102', 'giữ số 0 đầu'); assert.strictEqual(r[c('Số điện thoại')], '0905000111');
   assert.strictEqual(r[c('Trạng thái')], 'Đã chuyển BPKT'); assert.strictEqual(r[c('Phản hồi cho cư dân')], 'Đã nhận');
   assert.strictEqual(r[c('Số thẻ')], 1); assert.strictEqual(r[c('Người dùng thẻ')], 'Thẻ 1: Lan');
@@ -285,6 +285,116 @@ t('đổi trạng thái cũ sang 5 bước mới (Phiếu và Xe)', () => {
   delete env._cache.ql_sai; const k = env._props.ADMIN_KEY, ma = sp.rows[1][0];
   const u2 = post(env, 'qlCapNhat', [k, ma, { tt: 'Đã nhận thẻ', nguoi: 'Lan' }]); assert(u2.ok, u2.error);
   assert.strictEqual(post(env, 'qlDangNhap', [k]).data.trangThai.join('|'), 'Mới|Đã tiếp nhận|Đã chuyển BPKT|Đã hoàn thành|Đã báo nhận thẻ|Đã nhận thẻ|Từ chối');
+});
+
+
+/* Kho thẻ: tự cấp thẻ trống */
+t('chuyển Phiếu 31 cột (bản 12) sang 33 cột có Tên chủ nhà, Thẻ đã cấp, giữ dữ liệu', () => {
+  const e8 = makeEnv(); e8.caiDat();
+  const sp = e8._sheets['Phiếu'], moi = sp.rows[0], cu = moi.filter(k => k !== 'Tên chủ nhà' && k !== 'Thẻ đã cấp');
+  assert.strictEqual(cu.length, 31);
+  const ct = { LAM_THE: { lyDo: 'Làm thêm thẻ', soThe: 2, nguoiDung: [] } };
+  const r = {}; cu.forEach(k => r[k] = '');
+  Object.assign(r, { 'Mã phiếu': 'W1.1205-T1221-001-AAA', 'Tòa': 'W1', 'Căn': '1205', 'Họ tên': 'Chị Hoa', 'Số điện thoại': '0905000111',
+    'Trạng thái': 'Đã tiếp nhận', 'Ghi chú nội bộ': 'gọi lại', 'Chi tiết (JSON)': JSON.stringify(ct), 'Phí dự kiến': 200000 });
+  sp.rows = [cu, cu.map(k => r[k])];
+  e8.caiDat();
+  const hd = e8._sheets['Phiếu'].rows[0], v = e8._sheets['Phiếu'].rows[1], c = k => hd.indexOf(k);
+  assert.strictEqual(hd.join('|'), moi.join('|'));
+  assert.strictEqual(v[c('Căn')], '1205'); assert.strictEqual(v[c('Ghi chú nội bộ')], 'gọi lại');
+  assert.strictEqual(v[c('Trạng thái')], 'Đã tiếp nhận'); assert.strictEqual(v[c('Số thẻ')], 2); assert.strictEqual(v[c('Tên chủ nhà')], '');
+});
+
+const KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Mã thẻ 8 số', 'Mã thẻ 10 số',
+  'Biển số xe', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu', 'Ghi chú', 'Tên cũ (gốc)', 'Căn cũ (gốc)'];
+const dongKho = o => KHO.map(k => o[k] === undefined ? '' : o[k]);
+function moiKho() {
+  const e = makeEnv(); e.caiDat();
+  const k = e._sheets['Phiếu'].constructor ? new e._sheets['Phiếu'].constructor('Kho thẻ') : null;
+  k.rows = [KHO,
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10001, 'Tình trạng': 'Đã cấp', 'Căn': '1205', 'Tên chủ nhà': 'Trần Văn A', 'Thẻ thứ': 1, 'Tên trên danh sách': 'Trần Văn A' }),
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10300, 'Tình trạng': 'Đã cấp', 'Căn': '1205', 'Tên chủ nhà': 'Trần Văn A', 'Thẻ thứ': 2, 'Tên trên danh sách': 'Trần Văn A 1' }),
+    dongKho({ 'Tòa': 'W2', 'Số thẻ': 20056, 'Tình trạng': 'Trống' }),
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10598, 'Tình trạng': 'Trống', 'Mã thẻ 8 số': '00012345' }),
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10596, 'Tình trạng': 'Trống' }),
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10597, 'Tình trạng': 'Không dùng' }),
+    dongKho({ 'Tòa': 'W1', 'Số thẻ': 10599, 'Tình trạng': 'Trống' })];
+  e._sheets['Kho thẻ'] = k;
+  return e;
+}
+const phieuThe = (e, can, so, tuCach) => post(e, 'guiPhieu', [{ toa: 'W1', can: can, ten: 'Nguyễn Thị Thuê', sdt: '0905333444', tuCach: tuCach || 'Người thuê',
+  camKet: [true, true, true], viec: ['LAM_THE'], lamThe: { lyDo: 'Làm thêm thẻ', soThe: so, nguoiDung: ['Bé Na'] }, thanhToan: 'Tiền mặt tại VP CSKH' }]);
+const khoTheo = (e, so) => { const k = e._sheets['Kho thẻ']; const r = k.rows.find(x => x[1] === so); const o = {}; KHO.forEach((h, i) => o[h] = r[i]); return o; };
+
+t('chuyển BPKT → tự lấy thẻ trống số nhỏ nhất của tòa, đặt tên theo chủ nhà + số thứ tự', () => {
+  const e = moiKho(), key = e._props.ADMIN_KEY;
+  const r = phieuThe(e, '1205', 2); assert(r.ok, r.error);
+  const u = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]); assert(u.ok, u.error);
+  assert.strictEqual(u.data.theCap, '10596, 10598', 'bỏ qua thẻ Không dùng và thẻ tòa khác');
+  const a = khoTheo(e, 10596), b = khoTheo(e, 10598);
+  assert.deepStrictEqual([a['Tình trạng'], a['Căn'], a['Tên chủ nhà'], a['Thẻ thứ'], a['Tên trên danh sách'], a['Chưa nhận thẻ'], a['Mã phiếu']],
+    ['Đã cấp', '1205', 'Trần Văn A', 3, 'Trần Văn A 2', 'x', r.data.ma]);
+  assert.strictEqual(b['Tên trên danh sách'], 'Trần Văn A 3'); assert.strictEqual(b['Mã thẻ 8 số'], '00012345');
+  assert(/người dùng: Bé Na/.test(a['Ghi chú']));
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), v = sp.rows.find(x => x[0] === r.data.ma);
+  assert.strictEqual(v[c('Thẻ đã cấp')], '10596, 10598'); assert.strictEqual(v[c('Tên chủ nhà')], 'Trần Văn A');
+  assert(/Tự cấp thẻ trống: 10596 \(Trần Văn A 2\)/.test(e._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+  // cư dân không thấy tên chủ nhà / số thẻ cấp; quản lý thấy
+  const tc = JSON.stringify(post(e, 'traCuu', [r.data.ma, '3444']).data);
+  assert(!/Trần Văn A|10596/.test(tc), tc);
+  const ql = post(e, 'qlDanhSach', [key]).data[0]; assert.strictEqual(ql.tenChu, 'Trần Văn A'); assert.strictEqual(ql.theCap, '10596, 10598');
+  // lưu lại không cấp thêm
+  assert.strictEqual(post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã hoàn thành', nguoi: 'Lan' }]).data.theCap, '10596, 10598');
+  assert.strictEqual(khoTheo(e, 10599)['Tình trạng'], 'Trống');
+  // nhận thẻ → bỏ dấu chưa nhận
+  post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã nhận thẻ', nguoi: 'Lan' }]);
+  assert.strictEqual(khoTheo(e, 10596)['Chưa nhận thẻ'], '');
+});
+
+t('từ chối → thẻ chưa giao trả về kho; căn mới không phải chủ nhà thì phải điền Tên chủ nhà', () => {
+  const e = moiKho(), key = e._props.ADMIN_KEY;
+  const r = phieuThe(e, '0205', 1);
+  const u = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
+  assert(u.ok && /Tên chủ nhà/.test(u.data.canhBao), JSON.stringify(u));
+  assert.strictEqual(khoTheo(e, 10596)['Tình trạng'], 'Trống');
+  const u2 = post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan', tenChu: 'Lê Thị B' }]);
+  assert.strictEqual(u2.data.theCap, '10596');
+  assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Lê Thị B', 'thẻ đầu tiên của căn: không thêm số');
+  post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Từ chối', nguoi: 'Lan' }]);
+  const a = khoTheo(e, 10596);
+  assert.deepStrictEqual([a['Tình trạng'], a['Căn'], a['Mã phiếu'], a['Ghi chú']], ['Trống', '', '', '']);
+  const sp = e._sheets['Phiếu'], v = sp.rows.find(x => x[0] === r.data.ma);
+  assert.strictEqual(v[sp.rows[0].indexOf('Thẻ đã cấp')], '');
+});
+
+t('chủ sở hữu tự đăng ký căn mới: lấy họ tên làm tên chủ nhà; thiếu thẻ trống thì báo, không cấp dở', () => {
+  const e = moiKho(), key = e._props.ADMIN_KEY;
+  const r = phieuThe(e, '12A03', 1, 'Chủ sở hữu');
+  assert.strictEqual(post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã hoàn thành', nguoi: 'Lan' }]).data.theCap, '10596');
+  assert.strictEqual(khoTheo(e, 10596)['Tên chủ nhà'], 'Nguyễn Thị Thuê');
+  const r2 = phieuThe(e, '1205', 5);
+  const u = post(e, 'qlCapNhat', [key, r2.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
+  assert(/chỉ còn 2 thẻ trống/.test(u.data.canhBao), u.data.canhBao);
+  assert.strictEqual(khoTheo(e, 10598)['Tình trạng'], 'Trống');
+  const n = post(e, 'qlCapThe', [key, r2.data.ma, 'Lan']); assert(!n.ok && /chỉ còn 2/.test(n.error));
+});
+
+t('sửa trên Sheet: đổi Trạng thái sang Đã chuyển BPKT cũng tự cấp; sửa Tên chủ nhà thì đổi tên thẻ', () => {
+  const e = moiKho();
+  const r = phieuThe(e, '1205', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  assert.strictEqual(sp.rows[i][c('Thẻ đã cấp')], '10596');
+  sp.rows[i][c('Tên chủ nhà')] = 'Trần Thị C';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Tên chủ nhà') + 1, 'Trần Văn A'));
+  assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Trần Thị C 2');
+});
+
+t('chuẩn hóa căn: 212A → 0212A, 12A12B, W030912 → 0912', () => {
+  assert.strictEqual(env.chuanCan('W1212A'), '0212A'); assert.strictEqual(env.chuanCan('12A12B'), '12A12B');
+  assert.strictEqual(env.chuanCan('W030912'), '0912'); assert.strictEqual(env.chuanCan('102'), '0102'); assert.strictEqual(env.chuanCan('12A03'), '12A03');
+  assert(env.canHopLe('0212A') && env.canHopLe('1205') && !env.canHopLe('212A'));
 });
 
 console.log(`\n${pass} bài kiểm tra đạt`);

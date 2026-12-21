@@ -416,11 +416,11 @@ function init(){
 
 /* ---------------- căn hộ ---------------- */
 function napCan(){ $('dsCan').innerHTML = (B.can[S.toa]||[]).map(c=>`<option value="${c}">`).join(''); }
-function canChuan(){ const c = $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); return /^\d{3}$/.test(c) ? '0' + c : c; }
+function canChuan(){ const c = $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W0?\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); const m = /^(\d{1,2}|12[AB])(\d{2}[AB]?)$/.exec(c); return m ? (/^\d$/.test(m[1]) ? '0' + m[1] : m[1]) + m[2] : c; }
 function canDung(){
   const c = canChuan(), ds = B.can[S.toa] || [];
   if (!c) return '';
-  return ds.length ? (ds.indexOf(c) >= 0 ? c : '') : (/^\d{2}[AB]?\d{2}$/.test(c) ? c : '');
+  return ds.length ? (ds.indexOf(c) >= 0 ? c : '') : (/^(\d{2}|12[AB])\d{2}[AB]?$/.test(c) ? c : '');
 }
 function kiemCan(){
   const raw = $('can').value.trim();

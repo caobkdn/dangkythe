@@ -319,6 +319,10 @@ function mo(ma){
       </div>
       ${p.phi ? `<label>Hình thức thanh toán</label><select id="uHT"><option value="">– Giữ nguyên –</option>${(CFG.httt||[]).map(h=>`<option ${h===p.httt?'selected':''}>${esc(h)}</option>`).join('')}</select>
       <div class="hint" style="margin-top:4px">Đối soát xong (tài khoản đã nhận tiền, hoặc đã thu tiền mặt) thì ghi <b>Phí thực thu</b> để đánh dấu đã thu.</div>` : ''}
+      ${p.ct && p.ct.LAM_THE ? `<label>Tên chủ nhà <span class="hint">(nội bộ, cư dân không thấy; để trống thì lấy tên ở thẻ cũ của căn)</span></label>
+      <input type="text" id="uChu" maxlength="60" value="${esc(p.tenChu)}" placeholder="Tên chồng hoặc vợ, 1 tên cho 1 căn">
+      <div class="hint" style="margin-top:4px">Thẻ đã cấp: <b id="uTheCap">${p.theCap ? esc(p.theCap) : 'chưa cấp'}</b>
+        ${p.theCap ? '' : ` · <a href="javascript:void 0" onclick="capThe('${esc(p.ma)}')">Cấp thẻ trống ngay</a> (hoặc tự cấp khi lưu với trạng thái Đã chuyển BPKT trở đi)`}</div>` : ''}
       <label>Phản hồi cho cư dân <span class="hint">(cư dân xem được khi tra cứu)</span></label>
       <textarea id="uPh">${esc(p.ph)}</textarea>
       <div class="tpl">${MAU.map((m,i)=>`<button type="button" onclick="mau(${i})">${esc(m.length>34?m.slice(0,32)+'…':m)}</button>`).join('')}</div>
@@ -331,14 +335,24 @@ function mo(ma){
     </div>`;
   $('modal').classList.remove('hide');
 }
+function capThe(ma){
+  const nguoi = $('uNguoi').value.trim();
+  if (!nguoi) return loi('errU','Vui lòng ghi tên người xử lý.');
+  $('uTheCap').textContent = 'đang cấp…';
+  goiApi('qlCapThe', [KEY, ma, nguoi, $('uChu') ? $('uChu').value.trim() : '']).then(kq=>{ $('uTheCap').textContent = kq.theCap; loi('errU',''); tai(); })
+    .catch(e=>{ $('uTheCap').textContent = 'chưa cấp'; loi('errU', e.message); });
+}
 function mau(i){ const t = $('uPh'); t.value = t.value ? t.value + '\n' + MAU[i] : MAU[i]; t.focus(); }
 function dong(){ $('modal').classList.add('hide'); }
 function luu(ma){
   const u = { tt:$('uTT').value, ph:$('uPh').value, gc:$('uGc').value, phiThu:$('uPhi').value, nguoi:$('uNguoi').value.trim(), httt: $('uHT') ? $('uHT').value : '' };
+  if ($('uChu')) u.tenChu = $('uChu').value.trim();
   if (!u.nguoi) return loi('errU','Vui lòng ghi tên người xử lý.');
   try { localStorage.setItem('ql_nguoi', u.nguoi); } catch(_){}
   $('btnLuu').disabled = true; $('btnLuu').textContent = 'Đang lưu…';
-  goiApi('qlCapNhat', [KEY, ma, u]).then(()=>{ dong(); tai(); })
+  goiApi('qlCapNhat', [KEY, ma, u]).then(kq=>{
+      if (kq && kq.canhBao) { tai(); loi('errU', 'Đã lưu. ' + kq.canhBao); $('btnLuu').disabled = false; $('btnLuu').textContent = 'Lưu'; return; }
+      dong(); tai(); })
     .catch(e=>{ loi('errU', e.message); $('btnLuu').disabled = false; $('btnLuu').textContent = 'Lưu'; });
 }
 

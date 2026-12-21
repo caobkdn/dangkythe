@@ -116,3 +116,17 @@ Phiếu thu họ tên, số điện thoại, biển số xe và ảnh giấy t�
 - Máy chủ chặn gửi dồn dập: tối đa 5 phiếu mỗi giờ cho một số điện thoại.
 - Máy chủ khóa tạm khi nhập sai nhiều lần ở trang tra cứu và trang quản lý.
 - BQLTN nên quy định thời hạn lưu phiếu và ảnh, ví dụ xóa ảnh giấy tờ sau khi hủy thẻ hoặc ngừng gửi xe.
+
+## Kho thẻ: tự cấp thẻ trống (từ 21/12/2026)
+
+Trang tính **Kho thẻ** gộp 4 danh sách thẻ W1–W4, mỗi thẻ vật lý một dòng. Hệ thống đọc theo tên cột:
+Tòa, Số thẻ, Tình trạng (Trống / Đã cấp / Cần xem / Không dùng), Căn, Tên chủ nhà, Thẻ thứ, Tên trên danh sách,
+Mã thẻ 8 số, Mã thẻ 10 số, Biển số xe, Chưa nhận thẻ, Ngày cấp, Mã phiếu, Ghi chú, Tên cũ (gốc), Căn cũ (gốc).
+
+- **Nhập lần đầu:** trong Google Sheet chọn Tệp → Nhập → Tải lên `Kho-the-W1-W4.xlsx` → **Chèn trang tính mới**. Sau đó chạy `caiDat` (định dạng Kho thẻ, thêm 2 cột vào Phiếu).
+- **Sheet Phiếu có thêm 2 cột** trong nhóm LÀM THẺ: **Tên chủ nhà** và **Thẻ đã cấp**. Cư dân không thấy hai cột này khi tra cứu.
+- **Tự cấp:** phiếu làm thẻ chuyển sang *Đã chuyển BPKT* (hoặc trạng thái sau đó), trên trang quản lý hay sửa thẳng trên Sheet, sẽ lấy thẻ *Trống* có số nhỏ nhất của tòa. Trang quản lý có thêm link "Cấp thẻ trống ngay".
+- **Tên chủ nhà:** lấy theo thứ tự: ô Tên chủ nhà trên phiếu → tên ở thẻ cũ của căn trong Kho → họ tên người đăng ký nếu là chủ sở hữu. Không có thì không cấp và báo để điền.
+- **Tên trên danh sách:** 1 tên cho 1 căn, thẻ thứ 1 ghi "Tên", thẻ thứ 2 ghi "Tên 1", thẻ thứ 3 ghi "Tên 2"…
+- **Từ chối** → thẻ chưa giao trả về Trống. **Đã nhận thẻ** → bỏ dấu "Chưa nhận thẻ".
+- Thẻ hỏng, mất, không muốn cấp: đổi Tình trạng sang **Không dùng**.
