@@ -111,6 +111,7 @@ function caiDat() {
   thuMucAnh();
   lamDepXe();
   capNhatDanhSach();
+  try { caiTriggerSua(); } catch (e) { Logger.log('Chưa cài được trigger khi sửa Sheet: ' + e); }
   Logger.log('Đã cài đặt. Mật khẩu trang quản lý (ADMIN_KEY): ' + props.getProperty('ADMIN_KEY'));
 }
 
@@ -488,12 +489,7 @@ function qlCapNhat(key, ma, u) {
   if (HTTT.indexOf(u.httt) >= 0) moi['Hình thức thanh toán'] = u.httt;
   const s = sheet(SH.PHIEU);
   Object.keys(moi).forEach(k => s.getRange(p.dong, COT_PHIEU.indexOf(k) + 1).setValue(moi[k]));
-  /* đồng bộ trạng thái sang trang tính Xe */
-  const sx = sheet(SH.XE);
-  if (sx.getLastRow() > 1) {
-    const mas = sx.getRange(2, 1, sx.getLastRow() - 1, 1).getValues();
-    mas.forEach((m, i) => { if (String(m[0]) === p.r['Mã phiếu']) sx.getRange(i + 2, COT_XE.length).setValue(tt); });
-  }
+  dongBoXe(p.r['Mã phiếu'], tt);
   const doi = [];
   if (tt !== p.r['Trạng thái']) doi.push('Trạng thái: ' + p.r['Trạng thái'] + ' → ' + tt);
   if (String(u.ph || '') !== String(p.r['Phản hồi cho cư dân'] || '')) doi.push('Sửa phản hồi cho cư dân');
@@ -653,8 +649,83 @@ function dungDanhSach() {
   NHOM_DS.forEach(g => { sh.getRange(1, c0, soDong + 2, 1).setBorder(null, true, null, null, null, null, g.mau, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); c0 += g.cot.length; });
   sh.getRange(2, 1, 1, n).setBorder(null, null, true, null, null, null, '#94a3b8', SpreadsheetApp.BorderStyle.SOLID);
   /* nhắc không sửa trực tiếp */
-  if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
-    sh.protect().setDescription('Chỉ để xem. Sửa phiếu trên trang quản lý.').setWarningOnly(true);
+  let bv = sh.getProtections(SpreadsheetApp.ProtectionType.SHEET)[0];
+  if (!bv) bv = sh.protect().setWarningOnly(true);
+  bv.setDescription('Chỉ để xem. Riêng cột Trạng thái sửa được (tự ghi về trang tính Phiếu). Sửa nội dung khác trên trang quản lý.');
+  /* cột Trạng thái: chọn từ danh sách, sửa ở đây sẽ ghi ngược về trang tính Phiếu */
+  if (soDong) {
+    const oTT = sh.getRange(3, ci('Trạng thái'), soDong, 1);
+    oTT.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(TRANG_THAI, true).build());
+    try { bv.setUnprotectedRanges([oTT]); } catch (e) { /* không bắt buộc */ }
+  }
+}
+
+/* ======================= SỬA TRỰC TIẾP TRÊN GOOGLE SHEET =======================
+ * Dự án Apps Script tạo riêng (không mở từ Sheet) nên hàm onEdit thường không chạy được:
+ * cần trigger "Khi chỉnh sửa" cài bằng hàm caiTriggerSua (chạy một lần).
+ *  - Sửa trang tính Phiếu (đổi Trạng thái hay ô bất kỳ): Danh sách phiếu tự dựng lại.
+ *    Đổi Trạng thái thì ghi thêm Cập nhật lúc, đồng bộ sang trang tính Xe và ghi Nhật ký.
+ *  - Đổi cột Trạng thái ngay trên Danh sách phiếu: ghi ngược về Phiếu rồi làm như trên. */
+
+/** Chạy một lần (hoặc chạy lại nếu lỡ xóa): cài trigger khi sửa Google Sheet. */
+function caiTriggerSua() {
+  const ss = bangTinh();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'khiSuaSheet').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('khiSuaSheet').forSpreadsheet(ss.getId()).onEdit().create();
+  Logger.log('Đã cài trigger: sửa trang tính Phiếu hoặc cột Trạng thái của Danh sách phiếu sẽ tự đồng bộ.');
+}
+
+/** Đồng bộ trạng thái của một phiếu sang trang tính Xe. */
+function dongBoXe(ma, tt) {
+  const sx = sheet(SH.XE);
+  if (sx.getLastRow() < 2) return;
+  const mas = sx.getRange(2, 1, sx.getLastRow() - 1, 1).getValues();
+  mas.forEach((m, i) => { if (String(m[0]) === String(ma)) sx.getRange(i + 2, COT_XE.length).setValue(tt); });
+}
+
+function khiSuaSheet(e) {
+  try { xuLySua(e); } catch (err) { Logger.log('Lỗi đồng bộ khi sửa Sheet: ' + err); }
+  lamMoiDanhSach();
+}
+
+function xuLySua(e) {
+  if (!e || !e.range) return;
+  const ten = e.range.getSheet().getName();
+  const r0 = e.range.getRow(), r1 = r0 + e.range.getNumRows() - 1;
+  const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
+  const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
+  const motO = r0 === r1 && c0 === c1;
+  const sp = sheet(SH.PHIEU), cTT = COT_PHIEU.indexOf('Trạng thái') + 1, cLuc = COT_PHIEU.indexOf('Cập nhật lúc') + 1;
+
+  const ghi = (dong, ma, cu, moi) => {
+    if (TRANG_THAI.indexOf(moi) < 0 || cu === moi) return;
+    sp.getRange(dong, cLuc).setValue(new Date());
+    dongBoXe(ma, moi);
+    sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi), txt('Trạng thái: ' + (cu || '?') + ' → ' + moi + ' (sửa trên Sheet)')]);
+  };
+
+  if (ten === SH.PHIEU) {
+    if (cTT < c0 || cTT > c1) return;
+    const tu = Math.max(r0, 2);
+    if (tu > r1) return;
+    const v = sp.getRange(tu, 1, r1 - tu + 1, COT_PHIEU.length).getValues();
+    v.forEach((row, i) => { if (row[0]) ghi(tu + i, row[0], motO ? e.oldValue : '', String(row[cTT - 1])); });
+  } else if (ten === SH.DS) {
+    const cot = []; NHOM_DS.forEach(g => g.cot.forEach(c => cot.push(c[0])));
+    const dTT = cot.indexOf('Trạng thái') + 1, dMa = cot.indexOf('Mã phiếu') + 1;
+    if (dTT < c0 || dTT > c1) return;
+    const tu = Math.max(r0, 3);
+    if (tu > r1) return;
+    const sd = sheet(SH.DS);
+    const ma = sd.getRange(tu, dMa, r1 - tu + 1, 1).getValues(), tt = sd.getRange(tu, dTT, r1 - tu + 1, 1).getValues();
+    ma.forEach((m, i) => {
+      const moi = String(tt[i][0]), p = timPhieu(String(m[0]));
+      if (!p || TRANG_THAI.indexOf(moi) < 0) return;
+      const cu = String(p.r['Trạng thái'] || '');
+      if (cu === moi) return;
+      sp.getRange(p.dong, cTT).setValue(moi);
+      ghi(p.dong, p.r['Mã phiếu'], cu, moi);
+    });
   }
 }
 

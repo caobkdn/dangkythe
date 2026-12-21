@@ -20,7 +20,8 @@ function boc(t) {
 const chuoi = () => boc({ build() { return {}; } });
 class Sheet {
   constructor(name) { this.name = name; this.rows = []; this.rich = {}; }
-  getMaxColumns() { return 26; }
+  getName() { return this.name; }
+  getMaxColumns() { return 40; }
   clear() { this.rows = []; return this; }
   getBandings() { return []; }
   getFilter() { return null; }
@@ -69,7 +70,8 @@ class Range {
 }
 function makeEnv() {
   const sheets = {}, props = {}, cache = {}, files = [], fetches = [];
-  const ss = { getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
+  const triggers = [];
+  const ss = { getId: () => 'SS1', getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
   const pad = n => ('0' + n).slice(-2);
   const env = {
     SpreadsheetApp: { getActive: () => ss, openById: () => ss,
@@ -78,6 +80,8 @@ function makeEnv() {
       newRichTextValue: () => { const o = { t: '', links: [] }; return boc(Object.assign(o, { setText(x) { o.t = x; return o; },
         setLinkUrl(a, b, u) { o.links.push(u); return o; }, build() { return { text: o.t, links: o.links }; } })); },
       BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }, BorderStyle: { SOLID: 1, SOLID_MEDIUM: 2 }, ProtectionType: { SHEET: 'SHEET' } },
+    ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1),
+      newTrigger: fn => ({ forSpreadsheet: id => ({ onEdit: () => ({ create: () => { const t = { fn, id, getHandlerFunction: () => fn }; triggers.push(t); return t; } }) }) }) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -103,7 +107,7 @@ function makeEnv() {
   };
   vm.createContext(env);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8'), env);
-  env._sheets = sheets; env._props = props; env._cache = cache; env._files = files; env._fetches = fetches;
+  env._sheets = sheets; env._triggers = triggers; env._props = props; env._cache = cache; env._files = files; env._fetches = fetches;
   return env;
 }
 module.exports = { makeEnv };

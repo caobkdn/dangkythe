@@ -238,4 +238,48 @@ t('trang tính Danh sách phiếu: tách cột số thẻ, xe, thanh toán; mớ
   assert(f, 'chặn công thức trong Danh sách');
 });
 
+/* sửa trực tiếp trên Google Sheet (trigger khi chỉnh sửa) */
+const suKien = (ten, dong, cot, cu) => ({ range: { getSheet: () => ({ getName: () => ten }), getRow: () => dong, getNumRows: () => 1,
+  getColumn: () => cot, getNumColumns: () => 1 }, oldValue: cu, user: { getEmail: () => 'lan@x' } });
+
+t('caiDat cài trigger khi sửa Sheet, chạy lại không bị trùng', () => {
+  env.caiTriggerSua(); env.caiTriggerSua();
+  const tr = env._triggers.filter(x => x.fn === 'khiSuaSheet');
+  assert.strictEqual(tr.length, 1); assert.strictEqual(tr[0].id, 'SS1');
+});
+
+t('đổi Trạng thái trên trang tính Phiếu: Danh sách phiếu, Xe, Nhật ký cùng cập nhật', () => {
+  const sp = env._sheets['Phiếu'], cTT = sp.rows[0].indexOf('Trạng thái');
+  const i = sp.rows.findIndex(r => r[0] === ma1);
+  const nk = env._sheets['Nhật ký'].rows.length;
+  sp.rows[i][cTT] = 'Đã tiếp nhận';
+  env.khiSuaSheet(suKien('Phiếu', i + 1, cTT + 1, 'Hoàn thành'));
+  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1];
+  assert.strictEqual(ds.rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[hd.indexOf('Trạng thái')], 'Đã tiếp nhận');
+  assert(env._sheets['Xe'].rows.filter(r => r[0] === ma1).every(r => r[10] === 'Đã tiếp nhận'), 'đồng bộ Xe');
+  assert.strictEqual(env._sheets['Nhật ký'].rows.length, nk + 1);
+  assert(/Hoàn thành → Đã tiếp nhận \(sửa trên Sheet\)/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+  assert.strictEqual(Object.prototype.toString.call(sp.rows[i][sp.rows[0].indexOf('Cập nhật lúc')]), '[object Date]');
+});
+
+t('đổi Trạng thái ngay trên Danh sách phiếu: ghi ngược về Phiếu', () => {
+  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1];
+  const j = ds.rows.findIndex(r => r[hd.indexOf('Mã phiếu')] === ma1);
+  ds.rows[j][hd.indexOf('Trạng thái')] = 'Hoàn thành';
+  env.khiSuaSheet(suKien('Danh sách phiếu', j + 1, hd.indexOf('Trạng thái') + 1, 'Đã tiếp nhận'));
+  const sp = env._sheets['Phiếu'];
+  assert.strictEqual(sp.rows.find(r => r[0] === ma1)[sp.rows[0].indexOf('Trạng thái')], 'Hoàn thành');
+  assert(env._sheets['Xe'].rows.filter(r => r[0] === ma1).every(r => r[10] === 'Hoàn thành'));
+  const ds2 = env._sheets['Danh sách phiếu'];
+  assert.strictEqual(ds2.rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[hd.indexOf('Trạng thái')], 'Hoàn thành');
+});
+
+t('sửa ô khác trên Danh sách phiếu bị ghi đè lại theo Phiếu', () => {
+  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1], cTen = hd.indexOf('Họ tên');
+  const j = ds.rows.findIndex(r => r[hd.indexOf('Mã phiếu')] === ma1), cu = ds.rows[j][cTen];
+  ds.rows[j][cTen] = 'SỬA BẬY';
+  env.khiSuaSheet(suKien('Danh sách phiếu', j + 1, cTen + 1, cu));
+  assert.notStrictEqual(env._sheets['Danh sách phiếu'].rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[cTen], 'SỬA BẬY');
+});
+
 console.log(`\n${pass} bài kiểm tra đạt`);
