@@ -769,9 +769,9 @@ function lamDepPhieu() {
   sp.getRange(1, ci('Trạng thái')).setBackground('#c0392b');
   sp.setRowHeight(1, 40);
   sp.setFrozenRows(1); sp.setFrozenColumns(ci('Căn'));
-  /* thân bảng: chữ 10, căn giữa theo chiều dọc, dòng cao đều, xen kẽ trắng / xám nhạt */
+  /* thân bảng: chữ 10, canh trên (ô nhiều dòng vẫn đọc trọn dòng đầu), dòng cao đều, xen kẽ trắng / xám nhạt */
   const than = sp.getRange(2, 1, soDong, n);
-  than.setFontSize(10).setVerticalAlignment('middle').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
+  than.setFontSize(10).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
   sp.getBandings().forEach(b => b.remove());
   than.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false);
   if (sp.getLastRow() > 1) sp.setRowHeightsForced(2, cuoi, 26);
