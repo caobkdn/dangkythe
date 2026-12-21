@@ -572,7 +572,7 @@ function capNhatDanhSach() {
 
 /** Dòng mới ở trang tính Phiếu: giữ cao đều như các dòng cũ. */
 function doDongMoi() {
-  try { const sp = bangTinh().getSheetByName(SH.PHIEU); if (sp && sp.getLastRow() > 1) sp.setRowHeightsForced(2, sp.getLastRow() - 1, 26); }
+  try { const sp = bangTinh().getSheetByName(SH.PHIEU); if (sp && sp.getLastRow() > 1) sp.setRowHeightsForced(2, sp.getLastRow() - 1, 22); }
   catch (e) { /* chỉ là định dạng */ }
 }
 
@@ -774,7 +774,7 @@ function lamDepPhieu() {
   than.setFontSize(10).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
   sp.getBandings().forEach(b => b.remove());
   than.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, false, false);
-  if (sp.getLastRow() > 1) sp.setRowHeightsForced(2, cuoi, 26);
+  if (sp.getLastRow() > 1) sp.setRowHeightsForced(2, cuoi, 22);
   sp.getRange(2, ci('Mã phiếu'), soDong, 1).setFontFamily('Roboto Mono').setFontWeight('bold').setFontColor('#14213d');
   ['Thời gian gửi', 'Cập nhật lúc', 'Báo đã chuyển khoản'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('dd/MM/yyyy HH:mm').setHorizontalAlignment('center'));
   ['Phí dự kiến', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('#,##0"đ"').setHorizontalAlignment('right'));
