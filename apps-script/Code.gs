@@ -32,7 +32,9 @@ const VIEC = {
   DOI_XE:   'Thay đổi thông tin xe',
   NGUNG_XE: 'Ngừng gửi xe'
 };
-const TRANG_THAI = ['Mới', 'Đã tiếp nhận', 'Đang xử lý', 'Cần bổ sung', 'Hoàn thành', 'Từ chối'];
+const TRANG_THAI = ['Mới', 'Đã tiếp nhận', 'Đã chuyển BPKT', 'Đã hoàn thành', 'Đã nhận thẻ', 'Từ chối'];
+/** Trạng thái cũ (trước 21/12/2026) → trạng thái mới. */
+const TT_CU = { 'Đang xử lý': 'Đã chuyển BPKT', 'Hoàn thành': 'Đã hoàn thành', 'Cần bổ sung': 'Đã tiếp nhận' };
 const TU_CACH = ['Chủ sở hữu', 'Người được ủy quyền', 'Người thuê'];
 const LY_DO_THE = ['Làm thẻ lần đầu', 'Làm thêm thẻ', 'Thay thẻ bị mất', 'Thay thẻ bị hỏng'];
 const LY_DO_HUY = ['Chuyển nhượng / chuyển đi', 'Hết hợp đồng thuê', 'Mất thẻ', 'Thẻ hỏng, không dùng nữa'];
@@ -117,7 +119,7 @@ function caiDat() {
   if (!props.getProperty('ADMIN_KEY')) props.setProperty('ADMIN_KEY', Utilities.getUuid().slice(0, 12));
   thuMucAnh();
   lamDepXe();
-  lamDepPhieu();
+  doiTrangThaiCu();
   try { caiTriggerSua(); } catch (e) { Logger.log('Chưa cài được trigger khi sửa Sheet: ' + e); }
   Logger.log('Đã cài đặt. Mật khẩu trang quản lý (ADMIN_KEY): ' + props.getProperty('ADMIN_KEY'));
 }
@@ -517,8 +519,8 @@ function qlCapNhat(key, ma, u) {
  * Cột Tóm tắt và Chi tiết (JSON) để máy đọc, được ẩn đi. */
 
 const MAU_TT = {
-  'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đang xử lý': ['#fdf3e1', '#a8650a'],
-  'Cần bổ sung': ['#efe2fa', '#7b3fb0'], 'Hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Từ chối': ['#eeeeee', '#666666']
+  'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đã chuyển BPKT': ['#fdf3e1', '#a8650a'],
+  'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã nhận thẻ': ['#d5efec', '#0f766e'], 'Từ chối': ['#eeeeee', '#666666']
 };
 const MAU_THANH_TOAN = {
   '✓ Đã thu': ['#e3f4ea', '#1e7d4f'], '💸 Báo đã CK – cần đối soát': ['#c0392b', '#ffffff'],
@@ -608,6 +610,30 @@ function chuyenCauTrucPhieu() {
     sp.activate();
     Logger.log('Đã chuyển ' + dong.length + ' phiếu sang cấu trúc mới. Bản cũ: ' + bk.getName());
   } finally { lock.releaseLock(); }
+}
+
+/** Chạy một lần sau khi đổi danh sách trạng thái: đổi trạng thái cũ ở Phiếu và Xe sang tên mới,
+ *  cập nhật danh sách chọn và màu. */
+function doiTrangThaiCu() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let dem = 0;
+  try {
+    [[SH.PHIEU, COT_PHIEU.indexOf('Trạng thái') + 1], [SH.XE, COT_XE.length]].forEach(x => {
+      const s = sheet(x[0]);
+      if (s.getLastRow() < 2) return;
+      const o = s.getRange(2, x[1], s.getLastRow() - 1, 1), v = o.getValues();
+      let doi = false;
+      v.forEach(r => { const m = TT_CU[String(r[0])]; if (m) { r[0] = m; doi = true; if (x[0] === SH.PHIEU) dem++; } });
+      if (doi) o.setValues(v);
+    });
+    const p = sheet(SH.PHIEU);
+    p.getRange(2, COT_PHIEU.indexOf('Trạng thái') + 1, p.getMaxRows() - 1, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(TRANG_THAI, true).build());
+    if (dem) sheet(SH.NK).appendRow([new Date(), '', 'Hệ thống', txt('Đổi tên trạng thái cũ sang mới cho ' + dem + ' phiếu (Đang xử lý → Đã chuyển BPKT, Hoàn thành → Đã hoàn thành, Cần bổ sung → Đã tiếp nhận)')]);
+  } finally { lock.releaseLock(); }
+  lamDepPhieu(); lamDepXe();
+  Logger.log('Đã đổi trạng thái cho ' + dem + ' phiếu.');
 }
 
 /* ======================= SỬA TRỰC TIẾP TRÊN GOOGLE SHEET =======================
@@ -712,8 +738,8 @@ function lamDepPhieu() {
   theoChu('Tình trạng thanh toán', MAU_THANH_TOAN);
   theoChu('Tòa', MAU_TOA);
   theoChu('Hình thức thanh toán', { 'Chuyển khoản': ['#dbe8f8', '#1a5fad'], 'Tiền mặt tại VP CSKH': ['#fdf3e1', '#a8650a'] });
-  /* phiếu đã xong / từ chối: cả dòng chữ xám, để phiếu còn tồn nổi lên */
-  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($' + cTT + '2="Hoàn thành",$' + cTT + '2="Từ chối")')
+  /* phiếu đã nhận thẻ / từ chối: cả dòng chữ xám, để phiếu còn tồn nổi lên */
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($' + cTT + '2="Đã nhận thẻ",$' + cTT + '2="Từ chối")')
     .setFontColor('#9aa3b2').setRanges([sp.getRange(2, 1, soDong, ci('Trạng thái') - 1), sp.getRange(2, ci('Trạng thái') + 1, soDong, n - ci('Trạng thái'))]).build());
   sp.setConditionalFormatRules(luat);
 }

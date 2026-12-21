@@ -35,9 +35,9 @@
   .it .r2{font-size:14px;margin-top:3px}
   .it .r3{font-size:13px;color:var(--mu);margin-top:2px;white-space:pre-line}
   .bd{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
-  .b-Mới{background:var(--redl);color:var(--red)} .b-Đã{background:var(--gl);color:var(--g)}
-  .b-Đang{background:var(--ambl);color:var(--amb)} .b-Cần{background:#f3e8fd;color:#7b3fb0}
-  .b-Hoàn{background:var(--okl);color:var(--ok)} .b-Từ{background:#eee;color:#555}
+  .b-moi{background:var(--redl);color:var(--red)} .b-tn{background:var(--gl);color:var(--g)}
+  .b-kt{background:var(--ambl);color:var(--amb)} .b-ht{background:var(--okl);color:var(--ok)}
+  .b-nt{background:#d5efec;color:#0f766e} .b-tc{background:#eee;color:#555} .b-x{background:#eee;color:#555}
   .pt{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;border:1px solid}
   .pt-thu{color:var(--ok);border-color:#b9e2cb;background:var(--okl)} .pt-ds{color:#fff;background:var(--red);border-color:var(--red)}
   .pt-ck{color:var(--g);border-color:#bcd3ee;background:#fff} .pt-tm{color:var(--amb);border-color:#efd3a1;background:var(--ambl)}
@@ -143,7 +143,10 @@ function goiApi(fn, args){
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = n => String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + 'đ';
-const bd = t => `<span class="bd b-${esc(String(t).split(' ')[0])}">${esc(t)}</span>`;
+const LOP_TT = { 'Mới':'moi', 'Đã tiếp nhận':'tn', 'Đã chuyển BPKT':'kt', 'Đã hoàn thành':'ht', 'Đã nhận thẻ':'nt', 'Từ chối':'tc' };
+const bd = t => `<span class="bd b-${LOP_TT[t]||'x'}">${esc(t)}</span>`;
+/* "xong" = BQLTN đã làm xong (chờ cư dân nhận thẻ), đã nhận thẻ, hoặc từ chối */
+const HOAN_THANH = t => t === 'Đã hoàn thành' || t === 'Đã nhận thẻ';
 /* trạng thái thanh toán của phiếu */
 function ttTT(p){
   if (!Number(p.phi)) return null;
@@ -157,10 +160,12 @@ const ptBadge = p => { const t = ttTT(p); return t ? `<span class="pt pt-${t[1]}
 let KEY = '', CFG = null, DS = [], LOC_TT = 'Chưa xong';
 const MAU = [
   'BQLTN đã tiếp nhận, sẽ liên hệ anh/chị trong thời gian sớm nhất.',
+  'BQLTN đã chuyển phiếu sang Bộ phận Kỹ thuật để làm thẻ / gắn xe.',
   'Thẻ đã làm xong. Mời anh/chị đến văn phòng BQLTN nhận thẻ trong giờ hành chính.',
   'Đã gắn xe vào thẻ. Anh/chị vui lòng quẹt thử ở barie, nếu chưa được xin báo lại BQLTN.',
   'Đã ngừng gửi xe theo đăng ký.',
   'Đã hủy thẻ theo đăng ký.',
+  'Anh/chị đã nhận thẻ. Cảm ơn anh/chị.',
   'BQLTN đã nhận được chuyển khoản. Cảm ơn anh/chị.',
   'BQLTN chưa nhận được chuyển khoản, anh/chị vui lòng kiểm tra lại hoặc liên hệ VP CSKH.',
   'Phiếu cần bổ sung: '
@@ -200,7 +205,7 @@ function ve(){
     return true;
   });
   qua.forEach(p=>dem[p.tt] = (dem[p.tt]||0)+1);
-  const xong = t => t === 'Hoàn thành' || t === 'Từ chối';
+  const xong = t => HOAN_THANH(t) || t === 'Từ chối';
   const canDS = p => (ttTT(p)||[])[1] === 'ds';
   const nhom = ['Chưa xong'].concat(CFG.trangThai).concat(['💸 Cần đối soát CK', 'Tất cả']);
   const so = t => t==='Tất cả' ? qua.length : t==='Chưa xong' ? qua.filter(p=>!xong(p.tt)).length : t==='💸 Cần đối soát CK' ? qua.filter(canDS).length : (dem[t]||0);
@@ -226,7 +231,7 @@ function ngayLV(tu, den){
   while (d < cuoi) { d.setDate(d.getDate()+1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
   return n;
 }
-const xongTT = t => t === 'Hoàn thành' || t === 'Từ chối';
+const xongTT = t => HOAN_THANH(t) || t === 'Từ chối';
 function napThang(){
   const cu = $('tkThang').value, ds = [];
   DS.forEach(p=>{ const d = docNgay(p.tg); if (d) { const k = d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); if (ds.indexOf(k)<0) ds.push(k); } });
@@ -240,9 +245,9 @@ function thongKe(){
   const thang = $('tkThang').value, nay = new Date();
   const tat = DS.map(p=>{
     const g = docNgay(p.tg), c = docNgay(p.capNhat);
-    const tre = !xongTT(p.tt) && p.tt !== 'Cần bổ sung' && g ? ngayLV(g, nay) : 0;
+    const tre = !xongTT(p.tt) && g ? ngayLV(g, nay) : 0;
     return Object.assign({}, p, { _g:g, _c:c, _tre: tre > HAN_XL ? tre : 0,
-      _xl: p.tt === 'Hoàn thành' && g && c ? ngayLV(g, c) : null,
+      _xl: p.tt === 'Đã hoàn thành' && g && c ? ngayLV(g, c) : null,
       _thu: Number(p.phiThu) || 0, _phi: Number(p.phi) || 0 });
   });
   const ps = tat.filter(p=> !thang || (p._g && p._g.getFullYear()+'-'+('0'+(p._g.getMonth()+1)).slice(-2) === thang));
@@ -252,9 +257,9 @@ function thongKe(){
   const chuaThu = ps.filter(p=>p.tt!=='Từ chối' && p._phi && (p.phiThu===''||p.phiThu==null));
   $('tkTiles').innerHTML = [
     ['Tổng phiếu', ps.length, ''],
-    ['Chưa xong', dem(p=>!xongTT(p.tt)), dem(p=>p.tt==='Cần bổ sung') ? dem(p=>p.tt==='Cần bổ sung') + ' phiếu chờ cư dân bổ sung' : ''],
+    ['Chưa xong', dem(p=>!xongTT(p.tt)), dem(p=>p.tt==='Đã chuyển BPKT') ? dem(p=>p.tt==='Đã chuyển BPKT') + ' phiếu đang ở BP Kỹ thuật' : ''],
     ['⚠ Quá hạn', tre.length, `chưa xong sau ${HAN_XL} ngày làm việc (mọi tháng)`, tre.length ? 'warn' : ''],
-    ['Hoàn thành', dem(p=>p.tt==='Hoàn thành'), dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' phiếu từ chối' : ''],
+    ['Hoàn thành', dem(p=>HOAN_THANH(p.tt)), [dem(p=>p.tt==='Đã hoàn thành') ? dem(p=>p.tt==='Đã hoàn thành') + ' chờ cư dân nhận thẻ' : '', dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' từ chối' : ''].filter(Boolean).join(' · ')],
     ['Thời gian xử lý TB', tb==null ? '–' : tb.toFixed(1).replace('.',','), 'ngày làm việc, phiếu hoàn thành'],
     ['💸 Cần đối soát CK', tat.filter(p=>(ttTT(p)||[])[1]==='ds').length, 'cư dân báo đã chuyển khoản (mọi tháng)', tat.some(p=>(ttTT(p)||[])[1]==='ds') ? 'warn' : ''],
     ['💵 Tiền mặt chờ thu', tat.filter(p=>(ttTT(p)||[])[1]==='tm').length, tien(tat.filter(p=>(ttTT(p)||[])[1]==='tm').reduce((a,p)=>a+p._phi,0)) + ' (mọi tháng)'],
@@ -262,7 +267,7 @@ function thongKe(){
   ].map(t=>`<div class="tile ${t[3]||''}"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
 
   const toas = (CFG.toaMo||[]).slice(); ps.forEach(p=>{ if (toas.indexOf(p.toa)<0) toas.push(p.toa); });
-  const dong = (ten, a) => `<tr><td>${ten}</td><td>${a.length}</td><td>${a.filter(p=>!xongTT(p.tt)).length}</td><td>${tre.filter(p=>a===ps ? true : p.toa===a._toa).length || ''}</td><td>${a.filter(p=>p.tt==='Hoàn thành').length}</td><td>${tien(tong(a,'_thu'))}</td></tr>`;
+  const dong = (ten, a) => `<tr><td>${ten}</td><td>${a.length}</td><td>${a.filter(p=>!xongTT(p.tt)).length}</td><td>${tre.filter(p=>a===ps ? true : p.toa===a._toa).length || ''}</td><td>${a.filter(p=>HOAN_THANH(p.tt)).length}</td><td>${tien(tong(a,'_thu'))}</td></tr>`;
   $('tkToa').innerHTML = '<tr><th>Tòa</th><th>Tổng</th><th>Chưa xong</th><th>Quá hạn</th><th>Hoàn thành</th><th>Phí đã thu</th></tr>' +
     toas.map(t=>{ const a = ps.filter(p=>p.toa===t); a._toa = t; return dong(t, a); }).join('') + dong('Cộng', ps).replace('<tr>','<tr class="sum">');
 

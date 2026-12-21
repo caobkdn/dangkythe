@@ -99,7 +99,7 @@ Muốn tòa nào có giá riêng thì thêm một dòng `Phí xe tháng: <loại
 | Cấu hình | Hotline, phí, thời gian xử lý, các tòa đang mở |
 | Nhật ký | Ai đổi phiếu nào, lúc nào, đổi gì |
 
-Trạng thái phiếu gồm: Mới → Đã tiếp nhận → Đang xử lý → Cần bổ sung → Hoàn thành / Từ chối.
+Trạng thái phiếu (từ 21/12/2026): Mới → Đã tiếp nhận → Đã chuyển BPKT → Đã hoàn thành → Đã nhận thẻ; ngoài ra có Từ chối. Đổi tên trạng thái cũ bằng hàm `doiTrangThaiCu`.
 
 **Sửa trực tiếp trên Sheet.** Dự án Apps Script tạo riêng nên cần trigger "Khi chỉnh sửa": chạy hàm `caiTriggerSua` một lần. Sau đó, đổi Trạng thái ở trang tính Phiếu thì hệ thống tự ghi Cập nhật lúc, đồng bộ trang tính Xe và ghi Nhật ký; sửa Phí thực thu hay Hình thức thanh toán thì cột Tình trạng thanh toán tự tính lại.
 

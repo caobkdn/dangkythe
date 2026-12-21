@@ -762,7 +762,9 @@ function tab(t, ma){
   show('viewTra'); veMine();
   if (ma) { $('maTra').value = ma; if ($('sdtTra').value.length === 4) traCuu(); else $('sdtTra').focus(); }
 }
-const BUOC = ['Mới','Đã tiếp nhận','Đang xử lý','Hoàn thành'];
+const BUOC = ['Mới','Đã tiếp nhận','Đã chuyển BPKT','Đã hoàn thành','Đã nhận thẻ'];
+const NHAN_BUOC = ['Mới','Đã tiếp nhận','BP Kỹ thuật đang làm','Đã hoàn thành','Đã nhận thẻ'];
+const TT_CU = { 'Đang xử lý':'Đã chuyển BPKT', 'Hoàn thành':'Đã hoàn thành', 'Cần bổ sung':'Đã tiếp nhận' };
 function traCuu(){
   const ma = $('maTra').value.trim().toUpperCase(), s4 = $('sdtTra').value.replace(/\D/g,'');
   if (!ma) return loi('errTra','Vui lòng nhập mã phiếu.');
@@ -770,11 +772,11 @@ function traCuu(){
   loi('errTra',''); $('kq').innerHTML = '<div class="card hint">Đang tra cứu…</div>';
   goiApi('traCuu', [ma, s4]).then(r=>{
     if (!r.timThay) { $('kq').innerHTML=''; return loi('errTra','Không tìm thấy phiếu. Kiểm tra lại mã phiếu và 4 số cuối điện thoại.'); }
-    const tc = r.tt === 'Từ chối', bs = r.tt === 'Cần bổ sung';
-    const k = tc ? 3 : bs ? 2 : Math.max(0, BUOC.indexOf(r.tt));
+    const tc = r.tt === 'Từ chối', cuoi = BUOC.length - 1;
+    const k = tc ? cuoi : Math.max(0, BUOC.indexOf(TT_CU[r.tt] || r.tt));
     $('kq').innerHTML = `<div class="card">
       <div style="font:700 16px ui-monospace,Menlo,monospace">${esc(r.ma)}</div>
-      <div class="steps">${BUOC.map((b,i)=>`<div class="${i<=k?(tc&&i===3?'x':'y'):''}">${i===3&&tc?'Từ chối':(i===2&&bs?'Cần bổ sung':b)}</div>`).join('')}</div>
+      <div class="steps">${NHAN_BUOC.map((b,i)=>`<div class="${i<=k?(tc&&i===cuoi?'x':'y'):''}">${i===cuoi&&tc?'Từ chối':b}</div>`).join('')}</div>
       <div class="kv">
         <span>Căn</span><b>${esc(r.toa)}-${esc(r.can)}</b>
         <span>Nội dung</span><b>${esc(r.tomTat)}</b>

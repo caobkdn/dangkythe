@@ -135,13 +135,13 @@ t('quản lý: danh sách, cập nhật, đồng bộ trang Xe, nhật ký, cư 
   assert(ds.ok, ds.error);
   assert.strictEqual(ds.data[ds.data.length - 1].ma, ma1, 'mới nhất lên đầu');
   assert.strictEqual(ds.data.find(p => p.ma === ma1).ct.LAM_THE.soThe, 2);
-  assert(/Vui lòng ghi tên/.test(post(env, 'qlCapNhat', [k, ma1, { tt: 'Hoàn thành' }]).error));
-  const u = post(env, 'qlCapNhat', [k, ma1, { tt: 'Hoàn thành', ph: 'Mời nhận thẻ', gc: 'nội bộ', phiThu: '100000', nguoi: 'Lan' }]);
+  assert(/Vui lòng ghi tên/.test(post(env, 'qlCapNhat', [k, ma1, { tt: 'Đã hoàn thành' }]).error));
+  const u = post(env, 'qlCapNhat', [k, ma1, { tt: 'Đã hoàn thành', ph: 'Mời nhận thẻ', gc: 'nội bộ', phiThu: '100000', nguoi: 'Lan' }]);
   assert(u.ok, u.error);
-  assert(env._sheets['Xe'].rows.slice(1, 3).every(r => r[10] === 'Hoàn thành'));
+  assert(env._sheets['Xe'].rows.slice(1, 3).every(r => r[10] === 'Đã hoàn thành'));
   assert.strictEqual(env._sheets['Nhật ký'].rows.length, 2);
   const r = post(env, 'traCuu', [ma1, '3456']).data;
-  assert.strictEqual(r.tt, 'Hoàn thành'); assert.strictEqual(r.ph, 'Mời nhận thẻ'); assert.strictEqual(r.phiThu, 100000);
+  assert.strictEqual(r.tt, 'Đã hoàn thành'); assert.strictEqual(r.ph, 'Mời nhận thẻ'); assert.strictEqual(r.phiThu, 100000);
   assert(!('gc' in r), 'ghi chú nội bộ không lộ ra');
 });
 
@@ -197,7 +197,7 @@ t('thanh toán: bắt chọn hình thức khi có phí; cư dân báo đã chuy�
   assert(post(e5, 'traCuu', [r.data.ma, '0222']).data.baoCK);
   const ql = post(e5, 'qlDanhSach', ['k12345678']).data[0];
   assert.strictEqual(ql.httt, 'Chuyển khoản'); assert(ql.baoCK); assert(/bien-lai/.test(ql.bienLai));
-  assert(post(e5, 'qlCapNhat', ['k12345678', r.data.ma, { tt: 'Đang xử lý', phiThu: 100000, nguoi: 'Lan', httt: 'Tiền mặt tại VP CSKH' }]).ok);
+  assert(post(e5, 'qlCapNhat', ['k12345678', r.data.ma, { tt: 'Đã chuyển BPKT', phiThu: 100000, nguoi: 'Lan', httt: 'Tiền mặt tại VP CSKH' }]).ok);
   assert.strictEqual(post(e5, 'traCuu', [r.data.ma, '0222']).data.httt, 'Tiền mặt tại VP CSKH');
   assert(post(e5, 'baoDaCK', [r.data.ma, '0222']).data.daThu, 'đã thu thì không cần báo nữa');
   // phiếu không có phí thì không bắt chọn
@@ -219,7 +219,7 @@ t('chuyển trang tính Phiếu cấu trúc cũ sang cột tách sẵn, có sao 
   const hd = e6._sheets['Phiếu'].rows[0], r = e6._sheets['Phiếu'].rows[1], c = k => hd.indexOf(k);
   assert.strictEqual(hd.length, 31); assert.strictEqual(hd[8], 'Trạng thái');
   assert.strictEqual(r[c('Căn')], '0102', 'giữ số 0 đầu'); assert.strictEqual(r[c('Số điện thoại')], '0905000111');
-  assert.strictEqual(r[c('Trạng thái')], 'Đang xử lý'); assert.strictEqual(r[c('Phản hồi cho cư dân')], 'Đã nhận');
+  assert.strictEqual(r[c('Trạng thái')], 'Đã chuyển BPKT'); assert.strictEqual(r[c('Phản hồi cho cư dân')], 'Đã nhận');
   assert.strictEqual(r[c('Số thẻ')], 1); assert.strictEqual(r[c('Người dùng thẻ')], 'Thẻ 1: Lan');
   assert(/Thẻ W2\.9 · từ 01\/01\/2027 · Mất thẻ \(đang gắn xe\)/.test(r[c('Hủy thẻ')]));
   assert.strictEqual(r[c('Tình trạng thanh toán')], '💵 Tiền mặt – chờ thu');
@@ -228,7 +228,7 @@ t('chuyển trang tính Phiếu cấu trúc cũ sang cột tách sẵn, có sao 
   assert(bk && e6._sheets[bk].hidden, 'có bản sao lưu ẩn'); assert.strictEqual(e6._sheets[bk].rows[0][8], 'Tóm tắt');
   assert(!e6._sheets['Danh sách phiếu'], 'đã xóa Danh sách phiếu');
   const tra = post(e6, 'traCuu', ['W2.0102-T1220-001-ABC', '0111']).data;
-  assert.strictEqual(tra.tt, 'Đang xử lý'); assert.strictEqual(tra.tomTat, 'Làm 1 thẻ');
+  assert.strictEqual(tra.tt, 'Đã chuyển BPKT'); assert.strictEqual(tra.tomTat, 'Làm 1 thẻ');
   e6.caiDat(); assert.strictEqual(Object.keys(e6._sheets).filter(n => /bản cũ/.test(n)).length, 1, 'chạy lại không chuyển lần nữa');
 });
 
@@ -258,10 +258,10 @@ t('đổi Trạng thái / Phí thực thu trên trang tính Phiếu: Xe, Nhật 
   const i = sp.rows.findIndex(r => r[0] === ma1);
   const nk = env._sheets['Nhật ký'].rows.length;
   sp.rows[i][c('Trạng thái')] = 'Đã tiếp nhận';
-  env.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Hoàn thành'));
+  env.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Đã hoàn thành'));
   assert(env._sheets['Xe'].rows.filter(r => r[0] === ma1).every(r => r[10] === 'Đã tiếp nhận'), 'đồng bộ Xe');
   assert.strictEqual(env._sheets['Nhật ký'].rows.length, nk + 1);
-  assert(/Hoàn thành → Đã tiếp nhận \(sửa trên Sheet\)/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+  assert(/Đã hoàn thành → Đã tiếp nhận \(sửa trên Sheet\)/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
   assert.strictEqual(Object.prototype.toString.call(sp.rows[i][c('Cập nhật lúc')]), '[object Date]');
   sp.rows[i][c('Phí thực thu')] = '';
   env.khiSuaSheet(suKien('Phiếu', i + 1, c('Phí thực thu') + 1, '100000'));
@@ -273,5 +273,18 @@ t('đổi Trạng thái / Phí thực thu trên trang tính Phiếu: Xe, Nhật 
 });
 
 t('không còn trang tính Danh sách phiếu', () => { assert(!env._sheets['Danh sách phiếu']); });
+
+t('đổi trạng thái cũ sang 5 bước mới (Phiếu và Xe)', () => {
+  const sp = env._sheets['Phiếu'], c = sp.rows[0].indexOf('Trạng thái');
+  sp.rows[1][c] = 'Đang xử lý'; sp.rows[2][c] = 'Hoàn thành'; sp.rows[3][c] = 'Cần bổ sung';
+  env._sheets['Xe'].rows[1][10] = 'Hoàn thành';
+  env.doiTrangThaiCu();
+  assert.deepStrictEqual([sp.rows[1][c], sp.rows[2][c], sp.rows[3][c]], ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã tiếp nhận']);
+  assert.strictEqual(env._sheets['Xe'].rows[1][10], 'Đã hoàn thành');
+  assert(/Đổi tên trạng thái cũ sang mới cho 3 phiếu/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+  delete env._cache.ql_sai; const k = env._props.ADMIN_KEY, ma = sp.rows[1][0];
+  const u2 = post(env, 'qlCapNhat', [k, ma, { tt: 'Đã nhận thẻ', nguoi: 'Lan' }]); assert(u2.ok, u2.error);
+  assert.strictEqual(post(env, 'qlDangNhap', [k]).data.trangThai.join('|'), 'Mới|Đã tiếp nhận|Đã chuyển BPKT|Đã hoàn thành|Đã nhận thẻ|Từ chối');
+});
 
 console.log(`\n${pass} bài kiểm tra đạt`);
