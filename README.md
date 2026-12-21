@@ -93,8 +93,7 @@ Muốn tòa nào có giá riêng thì thêm một dòng `Phí xe tháng: <loại
 
 | Trang tính | Nội dung |
 |---|---|
-| **Danh sách phiếu** | **Trang để xem**, mới nhất lên đầu, tách cột theo nhóm: Phiếu · Làm thẻ (số thẻ, lý do, người dùng) · Gửi xe tháng (số xe, loại · biển số · thẻ gắn) · Gắn xe / Thay đổi / Ngừng / Hủy · Thanh toán · Xử lý. Tô màu theo trạng thái và tình trạng thanh toán; có bộ lọc. Tự dựng lại sau mỗi phiếu mới, mỗi lần cập nhật trên trang quản lý và mỗi lần sửa trực tiếp trang tính Phiếu. Riêng cột **Trạng thái** đổi được ngay tại đây (tự ghi về Phiếu); các ô khác không sửa ở đây |
-| Phiếu | Mỗi phiếu một dòng: người đăng ký, việc cần làm, tóm tắt, phí, ảnh, trạng thái, phản hồi |
+| **Phiếu** | Mỗi phiếu một dòng, cột tách sẵn theo nhóm (tiêu đề tô màu): Phiếu · Cư dân · Việc + Trạng thái · Làm thẻ (số thẻ, lý do, người dùng) · Gửi xe tháng (số xe, loại · biển số · thẻ gắn) · Gắn / Đổi / Ngừng / Hủy · Thanh toán (có cột Tình trạng thanh toán tự tính) · Xử lý. Cột Tóm tắt và Chi tiết (JSON) để máy đọc, được ẩn. Không chèn / xóa / đổi thứ tự cột |
 | Xe | Mỗi xe một dòng, để bộ phận bãi xe lọc theo biển số hoặc theo việc (gửi mới, gắn thẻ, ngừng gửi…) |
 | Căn hộ | Danh sách căn hợp lệ |
 | Cấu hình | Hotline, phí, thời gian xử lý, các tòa đang mở |
@@ -102,7 +101,9 @@ Muốn tòa nào có giá riêng thì thêm một dòng `Phí xe tháng: <loại
 
 Trạng thái phiếu gồm: Mới → Đã tiếp nhận → Đang xử lý → Cần bổ sung → Hoàn thành / Từ chối.
 
-**Sửa trực tiếp trên Sheet.** Dự án Apps Script tạo riêng nên cần trigger "Khi chỉnh sửa": chạy hàm `caiTriggerSua` một lần (hàm `caiDat` cũng tự cài). Sau đó, đổi Trạng thái ở trang tính Phiếu hoặc ở cột Trạng thái của Danh sách phiếu thì hệ thống tự ghi Cập nhật lúc, đồng bộ trang tính Xe, ghi Nhật ký và dựng lại Danh sách phiếu. Trang quản lý và trang tra cứu của cư dân đọc thẳng từ Phiếu nên cũng thấy ngay.
+**Sửa trực tiếp trên Sheet.** Dự án Apps Script tạo riêng nên cần trigger "Khi chỉnh sửa": chạy hàm `caiTriggerSua` một lần. Sau đó, đổi Trạng thái ở trang tính Phiếu thì hệ thống tự ghi Cập nhật lúc, đồng bộ trang tính Xe và ghi Nhật ký; sửa Phí thực thu hay Hình thức thanh toán thì cột Tình trạng thanh toán tự tính lại.
+
+**Chuyển từ cấu trúc cũ (trước 21/12/2026):** chạy hàm `chuyenCauTrucPhieu` một lần (hoặc `caiDat`, tự phát hiện). Hàm đọc theo tên cột cũ, ghi lại theo cột mới, sao lưu bản cũ thành trang tính ẩn "Phiếu (bản cũ …)" và xóa trang tính Danh sách phiếu.
 
 ## Bảo mật và dữ liệu cá nhân
 

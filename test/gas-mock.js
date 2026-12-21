@@ -21,6 +21,9 @@ const chuoi = () => boc({ build() { return {}; } });
 class Sheet {
   constructor(name) { this.name = name; this.rows = []; this.rich = {}; }
   getName() { return this.name; }
+  copyTo(ss) { const c = new Sheet(this.name + ' copy'); c.rows = this.rows.map(r => r.slice()); c.hidden = false;
+    c.setName = n => { delete ss._reg[c.name]; c.name = n; ss._reg[n] = c; return c; }; c.hideSheet = () => { c.hidden = true; return c; };
+    ss._reg[c.name] = c; return boc(c); }
   getMaxColumns() { return 40; }
   clear() { this.rows = []; return this; }
   getBandings() { return []; }
@@ -71,7 +74,7 @@ class Range {
 function makeEnv() {
   const sheets = {}, props = {}, cache = {}, files = [], fetches = [];
   const triggers = [];
-  const ss = { getId: () => 'SS1', getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
+  const ss = { _reg: sheets, deleteSheet: s => { delete sheets[s.name]; }, getId: () => 'SS1', getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
   const pad = n => ('0' + n).slice(-2);
   const env = {
     SpreadsheetApp: { getActive: () => ss, openById: () => ss,

@@ -69,7 +69,12 @@ t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + �
   assert.strictEqual(env._sheets['Xe'].rows.length, 3);
   assert.strictEqual(env._sheets['Xe'].rows[1][6], '75B1-678.90');
   assert.strictEqual(env._files.length, 1);
-  assert(/drive\.google\.com/.test(p[10]));
+  const hp = env._sheets['Phiếu'].rows[0], cp = k => hp.indexOf(k);
+  assert(/drive\.google\.com/.test(p[cp('Ảnh')]));
+  assert.strictEqual(p[cp('Số thẻ')], 2); assert.strictEqual(p[cp('Lý do làm thẻ')], 'Làm thẻ lần đầu');
+  assert.strictEqual(p[cp('Số xe')], 2); assert(/1\. Xe máy · 75B1-678\.90 · thẻ Thẻ mới/.test(p[cp('Xe đăng ký mới')]));
+  assert.strictEqual(p[cp('Tình trạng thanh toán')], '💳 Chờ chuyển khoản');
+  assert.strictEqual(p[cp('Trạng thái')], 'Mới');
   assert.strictEqual(env._fetches.length, 1, 'đã báo Telegram');
   assert(/Phiếu đăng ký mới/.test(env._fetches[0].o.payload.text));
 });
@@ -199,11 +204,32 @@ t('thanh toán: bắt chọn hình thức khi có phí; cư dân báo đã chuy�
   assert(post(e5, 'guiPhieu', [Object.assign({}, d, { thanhToan: '', viec: ['GAN_XE'], ganXe: { maThe: 'W1.2', bien: ['75A-1'] } })]).ok);
 });
 
-t('trang tính Phiếu cũ được thêm cột thanh toán khi chạy lại caiDat', () => {
+t('chuyển trang tính Phiếu cấu trúc cũ sang cột tách sẵn, có sao lưu, xóa Danh sách phiếu', () => {
   const e6 = makeEnv(); e6.caiDat();
-  const s6 = e6._sheets['Phiếu']; s6.rows[0] = s6.rows[0].slice(0, 18);   // giả lập tiêu đề cũ 18 cột
+  const CU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Họ tên', 'Số điện thoại', 'Tư cách',
+    'Việc cần làm', 'Tóm tắt', 'Phí dự kiến', 'Ảnh', 'Trạng thái', 'Phản hồi cho cư dân',
+    'Ghi chú nội bộ', 'Phí thực thu', 'Người xử lý', 'Cập nhật lúc', 'Chi tiết (JSON)',
+    'Hình thức thanh toán', 'Báo đã chuyển khoản', 'Ảnh biên lai'];
+  const ct = { LAM_THE: { lyDo: 'Làm thêm thẻ', soThe: 1, nguoiDung: ['Lan'] }, HUY_THE: { maThe: 'W2.9', ngay: '01/01/2027', lyDo: 'Mất thẻ', coXe: 'Có' } };
+  const s6 = e6._sheets['Phiếu'];
+  s6.rows = [CU, ['W2.0102-T1220-001-ABC', new Date(), 'W2', '0102', 'Chị Hoa', '0905000111', 'Người thuê', 'Làm thẻ cư dân', 'Làm 1 thẻ',
+    100000, 'https://drive.google.com/x', 'Đang xử lý', 'Đã nhận', 'gọi lại', '', 'Lan', '', JSON.stringify(ct), 'Tiền mặt tại VP CSKH', '', '']];
+  e6._sheets['Danh sách phiếu'] = s6.constructor ? new s6.constructor('Danh sách phiếu') : {};
   e6.caiDat();
-  assert.strictEqual(s6.rows[0].length, 21); assert.strictEqual(s6.rows[0][18], 'Hình thức thanh toán');
+  const hd = e6._sheets['Phiếu'].rows[0], r = e6._sheets['Phiếu'].rows[1], c = k => hd.indexOf(k);
+  assert.strictEqual(hd.length, 31); assert.strictEqual(hd[8], 'Trạng thái');
+  assert.strictEqual(r[c('Căn')], '0102', 'giữ số 0 đầu'); assert.strictEqual(r[c('Số điện thoại')], '0905000111');
+  assert.strictEqual(r[c('Trạng thái')], 'Đang xử lý'); assert.strictEqual(r[c('Phản hồi cho cư dân')], 'Đã nhận');
+  assert.strictEqual(r[c('Số thẻ')], 1); assert.strictEqual(r[c('Người dùng thẻ')], 'Thẻ 1: Lan');
+  assert(/Thẻ W2\.9 · từ 01\/01\/2027 · Mất thẻ \(đang gắn xe\)/.test(r[c('Hủy thẻ')]));
+  assert.strictEqual(r[c('Tình trạng thanh toán')], '💵 Tiền mặt – chờ thu');
+  assert.strictEqual(r[c('Ảnh')], 'https://drive.google.com/x');
+  const bk = Object.keys(e6._sheets).find(n => /^Phiếu \(bản cũ/.test(n));
+  assert(bk && e6._sheets[bk].hidden, 'có bản sao lưu ẩn'); assert.strictEqual(e6._sheets[bk].rows[0][8], 'Tóm tắt');
+  assert(!e6._sheets['Danh sách phiếu'], 'đã xóa Danh sách phiếu');
+  const tra = post(e6, 'traCuu', ['W2.0102-T1220-001-ABC', '0111']).data;
+  assert.strictEqual(tra.tt, 'Đang xử lý'); assert.strictEqual(tra.tomTat, 'Làm 1 thẻ');
+  e6.caiDat(); assert.strictEqual(Object.keys(e6._sheets).filter(n => /bản cũ/.test(n)).length, 1, 'chạy lại không chuyển lần nữa');
 });
 
 t('mã phiếu có tòa + căn, vừa 25 ký tự nội dung VietQR', () => {
@@ -217,27 +243,6 @@ t('mã phiếu có tòa + căn, vừa 25 ký tự nội dung VietQR', () => {
   assert(post(e7, 'traCuu', [r2.data.ma.toLowerCase(), '1222']).data.timThay);
 });
 
-t('trang tính Danh sách phiếu: tách cột số thẻ, xe, thanh toán; mới nhất lên đầu', () => {
-  const ds = env._sheets['Danh sách phiếu']; assert(ds, 'đã tạo trang tính');
-  const hd = ds.rows[1], dong = ds.rows.slice(2), col = ten => hd.indexOf(ten);
-  assert.strictEqual(ds.rows[0][0], 'CĂN HỘ'); assert.strictEqual(hd.length, 29); assert.deepStrictEqual(hd.slice(0, 3), ['Tòa', 'Căn', 'Mã phiếu']);
-  assert.strictEqual(dong.length, env._sheets['Phiếu'].rows.length - 1);
-  const p1 = dong.find(r => r[col('Mã phiếu')] === ma1);
-  assert.strictEqual(p1[col('Số thẻ')], 2); assert.strictEqual(p1[col('Lý do')], 'Làm thẻ lần đầu');
-  assert.strictEqual(p1[col('Số xe')], 2); assert(/1\. Xe máy · 75B1-678\.90 · thẻ Thẻ mới/.test(p1[col('Xe đăng ký mới (loại · biển số · thẻ gắn)')]));
-  assert.strictEqual(p1[col('Việc cần làm')], 'Làm thẻ · Gửi xe');
-  assert.strictEqual(p1[col('Trạng thái')], 'Hoàn thành');
-  assert.strictEqual(p1[col('Tình trạng thanh toán')], '✓ Đã thu');
-  assert.strictEqual(p1[col('Căn')], '1205');
-  const rich = Object.values(ds.rich).filter(x => x && x.links && x.links.length);
-  assert(rich.length >= 1 && /drive\.google\.com/.test(rich[0].links[0]), 'ảnh có link');
-  assert.strictEqual(dong[0][col('Mã phiếu')], env._sheets['Phiếu'].rows.slice(-1)[0][0], 'mới nhất lên đầu');
-  const ct = dong.find(r => r[col('Ngừng gửi xe')]);
-  assert(ct && /75A-111\.11\ntừ 20\/12\/2026/.test(ct[col('Ngừng gửi xe')]), 'cột ngừng gửi xe');
-  const f = dong.find(r => r[col('Họ tên')] === '=HYPERLINK("x")' || r[col('Họ tên')] === "'=HYPERLINK(\"x\")");
-  assert(f, 'chặn công thức trong Danh sách');
-});
-
 /* sửa trực tiếp trên Google Sheet (trigger khi chỉnh sửa) */
 const suKien = (ten, dong, cot, cu) => ({ range: { getSheet: () => ({ getName: () => ten }), getRow: () => dong, getNumRows: () => 1,
   getColumn: () => cot, getNumColumns: () => 1 }, oldValue: cu, user: { getEmail: () => 'lan@x' } });
@@ -248,38 +253,25 @@ t('caiDat cài trigger khi sửa Sheet, chạy lại không bị trùng', () => 
   assert.strictEqual(tr.length, 1); assert.strictEqual(tr[0].id, 'SS1');
 });
 
-t('đổi Trạng thái trên trang tính Phiếu: Danh sách phiếu, Xe, Nhật ký cùng cập nhật', () => {
-  const sp = env._sheets['Phiếu'], cTT = sp.rows[0].indexOf('Trạng thái');
+t('đổi Trạng thái / Phí thực thu trên trang tính Phiếu: Xe, Nhật ký, tình trạng thanh toán cùng cập nhật', () => {
+  const sp = env._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
   const i = sp.rows.findIndex(r => r[0] === ma1);
   const nk = env._sheets['Nhật ký'].rows.length;
-  sp.rows[i][cTT] = 'Đã tiếp nhận';
-  env.khiSuaSheet(suKien('Phiếu', i + 1, cTT + 1, 'Hoàn thành'));
-  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1];
-  assert.strictEqual(ds.rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[hd.indexOf('Trạng thái')], 'Đã tiếp nhận');
+  sp.rows[i][c('Trạng thái')] = 'Đã tiếp nhận';
+  env.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Hoàn thành'));
   assert(env._sheets['Xe'].rows.filter(r => r[0] === ma1).every(r => r[10] === 'Đã tiếp nhận'), 'đồng bộ Xe');
   assert.strictEqual(env._sheets['Nhật ký'].rows.length, nk + 1);
   assert(/Hoàn thành → Đã tiếp nhận \(sửa trên Sheet\)/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
-  assert.strictEqual(Object.prototype.toString.call(sp.rows[i][sp.rows[0].indexOf('Cập nhật lúc')]), '[object Date]');
+  assert.strictEqual(Object.prototype.toString.call(sp.rows[i][c('Cập nhật lúc')]), '[object Date]');
+  sp.rows[i][c('Phí thực thu')] = '';
+  env.khiSuaSheet(suKien('Phiếu', i + 1, c('Phí thực thu') + 1, '100000'));
+  assert.strictEqual(sp.rows[i][c('Tình trạng thanh toán')], '💳 Chờ chuyển khoản');
+  sp.rows[i][c('Phí thực thu')] = 340000;
+  env.khiSuaSheet(suKien('Phiếu', i + 1, c('Phí thực thu') + 1, ''));
+  assert.strictEqual(sp.rows[i][c('Tình trạng thanh toán')], '✓ Đã thu');
+  assert.strictEqual(env._sheets['Nhật ký'].rows.length, nk + 1, 'sửa phí không ghi nhật ký trạng thái');
 });
 
-t('đổi Trạng thái ngay trên Danh sách phiếu: ghi ngược về Phiếu', () => {
-  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1];
-  const j = ds.rows.findIndex(r => r[hd.indexOf('Mã phiếu')] === ma1);
-  ds.rows[j][hd.indexOf('Trạng thái')] = 'Hoàn thành';
-  env.khiSuaSheet(suKien('Danh sách phiếu', j + 1, hd.indexOf('Trạng thái') + 1, 'Đã tiếp nhận'));
-  const sp = env._sheets['Phiếu'];
-  assert.strictEqual(sp.rows.find(r => r[0] === ma1)[sp.rows[0].indexOf('Trạng thái')], 'Hoàn thành');
-  assert(env._sheets['Xe'].rows.filter(r => r[0] === ma1).every(r => r[10] === 'Hoàn thành'));
-  const ds2 = env._sheets['Danh sách phiếu'];
-  assert.strictEqual(ds2.rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[hd.indexOf('Trạng thái')], 'Hoàn thành');
-});
-
-t('sửa ô khác trên Danh sách phiếu bị ghi đè lại theo Phiếu', () => {
-  const ds = env._sheets['Danh sách phiếu'], hd = ds.rows[1], cTen = hd.indexOf('Họ tên');
-  const j = ds.rows.findIndex(r => r[hd.indexOf('Mã phiếu')] === ma1), cu = ds.rows[j][cTen];
-  ds.rows[j][cTen] = 'SỬA BẬY';
-  env.khiSuaSheet(suKien('Danh sách phiếu', j + 1, cTen + 1, cu));
-  assert.notStrictEqual(env._sheets['Danh sách phiếu'].rows.find(r => r[hd.indexOf('Mã phiếu')] === ma1)[cTen], 'SỬA BẬY');
-});
+t('không còn trang tính Danh sách phiếu', () => { assert(!env._sheets['Danh sách phiếu']); });
 
 console.log(`\n${pass} bài kiểm tra đạt`);
