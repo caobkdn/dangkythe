@@ -699,6 +699,7 @@ function lamDepPhieu() {
   ['Tòa', 'Căn', 'Trạng thái', 'Số thẻ', 'Số xe', 'Hình thức thanh toán', 'Tình trạng thanh toán'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setHorizontalAlignment('center'));
   ['Tòa', 'Trạng thái', 'Số thẻ', 'Số xe', 'Tình trạng thanh toán', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setFontWeight('bold'));
   ['Căn', 'Số điện thoại'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('@'));
+  ['Số thẻ', 'Số xe'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('0'));
   NHOM_PHIEU.forEach(g => { const k = ci(g.cot[0][0]); if (k > 1) sp.getRange(1, k, soDong + 1, 1)
     .setBorder(null, true, null, null, null, null, g.mau, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
   sp.hideColumns(ci('Tóm tắt'), 2);
