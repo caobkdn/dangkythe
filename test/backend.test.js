@@ -284,7 +284,7 @@ t('đổi trạng thái cũ sang 5 bước mới (Phiếu và Xe)', () => {
   assert(/Đổi tên trạng thái cũ sang mới cho 3 phiếu/.test(env._sheets['Nhật ký'].rows.slice(-1)[0][3]));
   delete env._cache.ql_sai; const k = env._props.ADMIN_KEY, ma = sp.rows[1][0];
   const u2 = post(env, 'qlCapNhat', [k, ma, { tt: 'Đã nhận thẻ', nguoi: 'Lan' }]); assert(u2.ok, u2.error);
-  assert.strictEqual(post(env, 'qlDangNhap', [k]).data.trangThai.join('|'), 'Mới|Đã tiếp nhận|Đã chuyển BPKT|Đã hoàn thành|Đã nhận thẻ|Từ chối');
+  assert.strictEqual(post(env, 'qlDangNhap', [k]).data.trangThai.join('|'), 'Mới|Đã tiếp nhận|Đã chuyển BPKT|Đã hoàn thành|Đã báo nhận thẻ|Đã nhận thẻ|Từ chối');
 });
 
 console.log(`\n${pass} bài kiểm tra đạt`);

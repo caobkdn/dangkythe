@@ -32,7 +32,7 @@ const VIEC = {
   DOI_XE:   'Thay đổi thông tin xe',
   NGUNG_XE: 'Ngừng gửi xe'
 };
-const TRANG_THAI = ['Mới', 'Đã tiếp nhận', 'Đã chuyển BPKT', 'Đã hoàn thành', 'Đã nhận thẻ', 'Từ chối'];
+const TRANG_THAI = ['Mới', 'Đã tiếp nhận', 'Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ', 'Từ chối'];
 /** Trạng thái cũ (trước 21/12/2026) → trạng thái mới. */
 const TT_CU = { 'Đang xử lý': 'Đã chuyển BPKT', 'Hoàn thành': 'Đã hoàn thành', 'Cần bổ sung': 'Đã tiếp nhận' };
 const TU_CACH = ['Chủ sở hữu', 'Người được ủy quyền', 'Người thuê'];
@@ -520,7 +520,7 @@ function qlCapNhat(key, ma, u) {
 
 const MAU_TT = {
   'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đã chuyển BPKT': ['#fdf3e1', '#a8650a'],
-  'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã nhận thẻ': ['#d5efec', '#0f766e'], 'Từ chối': ['#eeeeee', '#666666']
+  'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã báo nhận thẻ': ['#ede4fb', '#6d28d9'], 'Đã nhận thẻ': ['#d5efec', '#0f766e'], 'Từ chối': ['#eeeeee', '#666666']
 };
 const MAU_THANH_TOAN = {
   '✓ Đã thu': ['#e3f4ea', '#1e7d4f'], '💸 Báo đã CK – cần đối soát': ['#c0392b', '#ffffff'],

@@ -762,8 +762,8 @@ function tab(t, ma){
   show('viewTra'); veMine();
   if (ma) { $('maTra').value = ma; if ($('sdtTra').value.length === 4) traCuu(); else $('sdtTra').focus(); }
 }
-const BUOC = ['Mới','Đã tiếp nhận','Đã chuyển BPKT','Đã hoàn thành','Đã nhận thẻ'];
-const NHAN_BUOC = ['Mới','Đã tiếp nhận','BP Kỹ thuật đang làm','Đã hoàn thành','Đã nhận thẻ'];
+const BUOC = ['Mới','Đã tiếp nhận','Đã chuyển BPKT','Đã hoàn thành','Đã báo nhận thẻ','Đã nhận thẻ'];
+const NHAN_BUOC = ['Mới','Đã tiếp nhận','BP Kỹ thuật đang làm','Đã hoàn thành','Mời nhận thẻ','Đã nhận thẻ'];
 const TT_CU = { 'Đang xử lý':'Đã chuyển BPKT', 'Hoàn thành':'Đã hoàn thành', 'Cần bổ sung':'Đã tiếp nhận' };
 function traCuu(){
   const ma = $('maTra').value.trim().toUpperCase(), s4 = $('sdtTra').value.replace(/\D/g,'');

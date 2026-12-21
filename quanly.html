@@ -37,7 +37,7 @@
   .bd{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
   .b-moi{background:var(--redl);color:var(--red)} .b-tn{background:var(--gl);color:var(--g)}
   .b-kt{background:var(--ambl);color:var(--amb)} .b-ht{background:var(--okl);color:var(--ok)}
-  .b-nt{background:#d5efec;color:#0f766e} .b-tc{background:#eee;color:#555} .b-x{background:#eee;color:#555}
+  .b-nt{background:#d5efec;color:#0f766e} .b-bn{background:#ede4fb;color:#6d28d9} .b-tc{background:#eee;color:#555} .b-x{background:#eee;color:#555}
   .pt{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;border:1px solid}
   .pt-thu{color:var(--ok);border-color:#b9e2cb;background:var(--okl)} .pt-ds{color:#fff;background:var(--red);border-color:var(--red)}
   .pt-ck{color:var(--g);border-color:#bcd3ee;background:#fff} .pt-tm{color:var(--amb);border-color:#efd3a1;background:var(--ambl)}
@@ -143,10 +143,10 @@ function goiApi(fn, args){
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tien = n => String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + 'đ';
-const LOP_TT = { 'Mới':'moi', 'Đã tiếp nhận':'tn', 'Đã chuyển BPKT':'kt', 'Đã hoàn thành':'ht', 'Đã nhận thẻ':'nt', 'Từ chối':'tc' };
+const LOP_TT = { 'Mới':'moi', 'Đã tiếp nhận':'tn', 'Đã chuyển BPKT':'kt', 'Đã hoàn thành':'ht', 'Đã báo nhận thẻ':'bn', 'Đã nhận thẻ':'nt', 'Từ chối':'tc' };
 const bd = t => `<span class="bd b-${LOP_TT[t]||'x'}">${esc(t)}</span>`;
 /* "xong" = BQLTN đã làm xong (chờ cư dân nhận thẻ), đã nhận thẻ, hoặc từ chối */
-const HOAN_THANH = t => t === 'Đã hoàn thành' || t === 'Đã nhận thẻ';
+const HOAN_THANH = t => t === 'Đã hoàn thành' || t === 'Đã báo nhận thẻ' || t === 'Đã nhận thẻ';
 /* trạng thái thanh toán của phiếu */
 function ttTT(p){
   if (!Number(p.phi)) return null;
@@ -259,7 +259,7 @@ function thongKe(){
     ['Tổng phiếu', ps.length, ''],
     ['Chưa xong', dem(p=>!xongTT(p.tt)), dem(p=>p.tt==='Đã chuyển BPKT') ? dem(p=>p.tt==='Đã chuyển BPKT') + ' phiếu đang ở BP Kỹ thuật' : ''],
     ['⚠ Quá hạn', tre.length, `chưa xong sau ${HAN_XL} ngày làm việc (mọi tháng)`, tre.length ? 'warn' : ''],
-    ['Hoàn thành', dem(p=>HOAN_THANH(p.tt)), [dem(p=>p.tt==='Đã hoàn thành') ? dem(p=>p.tt==='Đã hoàn thành') + ' chờ cư dân nhận thẻ' : '', dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' từ chối' : ''].filter(Boolean).join(' · ')],
+    ['Hoàn thành', dem(p=>HOAN_THANH(p.tt)), [dem(p=>p.tt==='Đã hoàn thành'||p.tt==='Đã báo nhận thẻ') ? dem(p=>p.tt==='Đã hoàn thành'||p.tt==='Đã báo nhận thẻ') + ' chờ cư dân nhận thẻ' : '', dem(p=>p.tt==='Từ chối') ? dem(p=>p.tt==='Từ chối') + ' từ chối' : ''].filter(Boolean).join(' · ')],
     ['Thời gian xử lý TB', tb==null ? '–' : tb.toFixed(1).replace('.',','), 'ngày làm việc, phiếu hoàn thành'],
     ['💸 Cần đối soát CK', tat.filter(p=>(ttTT(p)||[])[1]==='ds').length, 'cư dân báo đã chuyển khoản (mọi tháng)', tat.some(p=>(ttTT(p)||[])[1]==='ds') ? 'warn' : ''],
     ['💵 Tiền mặt chờ thu', tat.filter(p=>(ttTT(p)||[])[1]==='tm').length, tien(tat.filter(p=>(ttTT(p)||[])[1]==='tm').reduce((a,p)=>a+p._phi,0)) + ' (mọi tháng)'],
