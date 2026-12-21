@@ -844,7 +844,7 @@ function capThe(dong, nguoi) {
     const daCo = Math.max(cuaCan.length, cuaCan.reduce((m, i) => Math.max(m, Number(k.o(i, 'Thẻ thứ')) || 0), 0));
     const trong = idx.filter(i => cungToa(i) && String(k.o(i, 'Tình trạng')) === 'Trống').sort((a, b) => soThe(a) - soThe(b));
     if (trong.length < so) return { canhBao: 'Chưa cấp thẻ: Kho thẻ ' + toa + ' chỉ còn ' + trong.length + ' thẻ trống, phiếu cần ' + so + ' thẻ.' };
-    const homNay = new Date(), ds = [], nk = [];
+    const homNay = new Date(), ds = [], nk = [], tg = [];
     trong.slice(0, so).forEach((i, j) => {
       const thu = daCo + j + 1, tenDs = tenTheoThu(ten, thu);
       const gc = [String(k.o(i, 'Ghi chú') || '')].concat('[' + ma + '] ' + lt.lyDo +
@@ -855,11 +855,16 @@ function capThe(dong, nguoi) {
       k.dat(i, 'Thẻ thứ', thu); k.dat(i, 'Tên trên danh sách', txt(tenDs)); k.dat(i, 'Chưa nhận thẻ', 'x');
       k.dat(i, 'Ngày cấp', homNay); k.dat(i, 'Mã phiếu', ma); k.dat(i, 'Ghi chú', txt(gc));
       ds.push(soThe(i)); nk.push(soThe(i) + ' (' + tenDs + ')');
+      const maThe = [k.o(i, 'Mã thẻ 8 số'), k.o(i, 'Mã thẻ 10 số')].map(x => String(x || '')).filter(Boolean).join(' / ');
+      tg.push('• ' + soThe(i) + (maThe ? ' (mã ' + maThe + ')' : '') + ' – ' + tenDs);
     });
     const theCap = ds.join(', ');
     sp.getRange(dong, COT_PHIEU.indexOf('Thẻ đã cấp') + 1).setValue(txt(theCap));
     if (!chu(r['Tên chủ nhà'], 60) && !tam) sp.getRange(dong, COT_PHIEU.indexOf('Tên chủ nhà') + 1).setValue(txt(ten));
     sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Tự cấp thẻ trống: ' + nk.join(', ') + (tam ? ' (tên tạm theo người đăng ký)' : ''))]);
+    baoTelegram('🪪 Cấp thẻ ' + toa + '-' + can + ' · phiếu ' + ma + '\n' + tg.join('\n') + '\nLý do: ' + lt.lyDo +
+      ' · người đăng ký: ' + chu(r['Họ tên'], 60) + (tam ? '\n⚠️ Tên tạm theo người đăng ký, chờ điền Tên chủ nhà' : '') +
+      '\nBP Kỹ thuật cập nhật thẻ trên phần mềm.');
     return tam ? { theCap: theCap, canhBao: 'Đã cấp thẻ ' + theCap + ' theo tên người đăng ký vì căn ' + toa + '-' + can +
       ' chưa có tên chủ nhà. Điền "Tên chủ nhà" rồi lưu lại để đổi tên trong Kho thẻ.' } : { theCap: theCap };
   } finally { lock.releaseLock(); }
@@ -961,8 +966,14 @@ function lamDepKho() {
     const o = s.getRange(2, c('Tình trạng'), n, 1);
     o.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(TT_KHO, true).build()).setHorizontalAlignment('center').setFontWeight('bold');
     const mau = { 'Trống': ['#e3f4ea', '#1e7d4f'], 'Đã cấp': ['#dbe8f8', '#1a5fad'], 'Cần xem': ['#fbeae8', '#c0392b'], 'Không dùng': ['#eeeeee', '#666666'] };
-    s.setConditionalFormatRules(Object.keys(mau).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
-      .setBackground(mau[k][0]).setFontColor(mau[k][1]).setRanges([o]).build()));
+    const luat = Object.keys(mau).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
+      .setBackground(mau[k][0]).setFontColor(mau[k][1]).setRanges([o]).build());
+    if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng */
+      const chuCot = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
+      luat.unshift(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')
+        .setBackground('#fff3b0').setRanges([s.getRange(2, 1, n, td.length)]).build());
+    }
+    s.setConditionalFormatRules(luat);
   }
   ['Tên cũ (gốc)', 'Căn cũ (gốc)'].forEach(t => { if (c(t)) s.getRange(1, c(t), n + 1, 1).setFontColor('#94a3b8'); });
 }

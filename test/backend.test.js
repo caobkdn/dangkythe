@@ -309,7 +309,7 @@ const KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà', '
   'Biển số xe', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu', 'Ghi chú', 'Tên cũ (gốc)', 'Căn cũ (gốc)'];
 const dongKho = o => KHO.map(k => o[k] === undefined ? '' : o[k]);
 function moiKho() {
-  const e = makeEnv(); e.caiDat();
+  const e = makeEnv(); e.caiDat(); e._props.TELEGRAM_TOKEN = 'TK'; e._props.TELEGRAM_CHAT_ID = '-1';
   const k = e._sheets['Phiếu'].constructor ? new e._sheets['Phiếu'].constructor('Kho thẻ') : null;
   k.rows = [KHO,
     dongKho({ 'Tòa': 'W1', 'Số thẻ': 10001, 'Tình trạng': 'Đã cấp', 'Căn': '1205', 'Tên chủ nhà': 'Trần Văn A', 'Thẻ thứ': 1, 'Tên trên danh sách': 'Trần Văn A' }),
@@ -340,6 +340,8 @@ t('chuyển BPKT → tự lấy thẻ trống số nhỏ nhất của tòa, đ�
   const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), v = sp.rows.find(x => x[0] === r.data.ma);
   assert.strictEqual(v[c('Thẻ đã cấp')], '10596, 10598'); assert.strictEqual(v[c('Tên chủ nhà')], 'Trần Văn A');
   assert(/Tự cấp thẻ trống: 10596 \(Trần Văn A 2\)/.test(e._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+  const tgm = e._fetches.slice(-1)[0].o.payload.text;
+  assert(/🪪 Cấp thẻ W1-1205/.test(tgm) && /10598 \(mã 00012345\) – Trần Văn A 3/.test(tgm), tgm);
   // cư dân không thấy tên chủ nhà / số thẻ cấp; quản lý thấy
   const tc = JSON.stringify(post(e, 'traCuu', [r.data.ma, '3444']).data);
   assert(!/Trần Văn A|10596/.test(tc), tc);
