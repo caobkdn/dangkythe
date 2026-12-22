@@ -670,8 +670,9 @@ function doiTrangThaiCu() {
 /** Chạy một lần (hoặc chạy lại nếu lỡ xóa): cài trigger khi sửa Google Sheet. */
 function caiTriggerSua() {
   const ss = bangTinh();
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'khiSuaSheet').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['khiSuaSheet', 'khiDoiSheet'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('khiSuaSheet').forSpreadsheet(ss.getId()).onEdit().create();
+  ScriptApp.newTrigger('khiDoiSheet').forSpreadsheet(ss.getId()).onChange().create();   // xóa dòng Phiếu → trả thẻ về Kho
   Logger.log('Đã cài trigger: sửa trang tính Phiếu sẽ tự đồng bộ.');
 }
 
@@ -687,6 +688,48 @@ function khiSuaSheet(e) {
   try { xuLySua(e); } catch (err) { Logger.log('Lỗi đồng bộ khi sửa Sheet: ' + err); }
 }
 
+/** Xóa dòng (hoặc thay đổi cấu trúc) trên Sheet: đối chiếu Kho thẻ với Phiếu. */
+function khiDoiSheet(e) {
+  try { if (!e || ['REMOVE_ROW', 'OTHER', 'EDIT'].indexOf(String(e.changeType)) >= 0) donKho('Xóa trên Google Sheet'); }
+  catch (err) { Logger.log('Lỗi đối chiếu Kho thẻ: ' + err); }
+}
+
+/** Thẻ Đã cấp, chưa giao (Chưa nhận thẻ = x) mà phiếu đã bị xóa khỏi sheet Phiếu, hoặc số thẻ đã bị xóa khỏi
+ *  cột Thẻ đã cấp của phiếu: trả về Trống. Thẻ cư dân đã nhận thì giữ nguyên (thẻ đang được dùng). */
+function donKho(nguoi) {
+  if (!bangTinh().getSheetByName(SH.KHO)) return [];
+  const sp = sheet(SH.PHIEU), n = sp.getLastRow(), the = {};
+  if (n >= 2) sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
+    const r = docDong(v); if (r['Mã phiếu']) the[String(r['Mã phiếu'])] = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  const tra = {};
+  try {
+    const k = khoThe();
+    k.v.forEach((x, i) => {
+      const ma = String(k.o(i, 'Mã phiếu') || ''), so = String(k.o(i, 'Số thẻ')).replace(/\D/g, '');
+      if (!ma || String(k.o(i, 'Tình trạng')) !== 'Đã cấp' || String(k.o(i, 'Chưa nhận thẻ')).toLowerCase() !== 'x') return;
+      if (the[ma] && the[ma].indexOf(so) >= 0) return;
+      traMotThe(k, i, ma);
+      (tra[ma] = tra[ma] || []).push(so);
+    });
+  } finally { lock.releaseLock(); }
+  Object.keys(tra).forEach(ma => sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'),
+    txt((the[ma] ? 'Xóa số thẻ trên phiếu' : 'Phiếu bị xóa') + ', trả thẻ về kho: ' + tra[ma].join(', '))]));
+  if (Object.keys(tra).length) CacheService.getScriptCache().remove('thecan_');
+  return Object.keys(tra);
+}
+
+/** Trả một thẻ của phiếu về Trống (về lại danh sách gốc nếu đã mượn). */
+function traMotThe(k, i, ma) {
+  const goc = /lấy từ danh sách (W\d)/.exec(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') === 0).join(' '));
+  if (goc) k.dat(i, 'Tòa', goc[1]);
+  ['Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu'].forEach(c => k.dat(i, c, ''));
+  k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') !== 0).join('\n')));
+  k.dat(i, 'Tình trạng', 'Trống');
+}
+
 function xuLySua(e) {
   if (!e || !e.range || e.range.getSheet().getName() !== SH.PHIEU) return;
   const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
@@ -695,7 +738,7 @@ function xuLySua(e) {
   const trong = t => { const k = COT_PHIEU.indexOf(t) + 1; return k >= c0 && k <= c1; };
   const doiTT = trong('Trạng thái'), doiChu = trong('Tên chủ nhà');
   const doiTay = ['Mã phiếu', 'Tòa', 'Căn', 'Họ tên', 'Tư cách', 'Số thẻ', 'Lý do làm thẻ'].some(trong);   // phiếu nhập tay trên Sheet
-  if (!doiTT && !doiChu && !doiTay && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
+  if (!doiTT && !doiChu && !doiTay && !trong('Thẻ đã cấp') && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
   const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
   const motO = e.range.getNumRows() === 1 && c0 === c1;
   const sp = sheet(SH.PHIEU), cLuc = COT_PHIEU.indexOf('Cập nhật lúc') + 1;
@@ -715,6 +758,7 @@ function xuLySua(e) {
     if (doiChu && String(r['Thẻ đã cấp'] || '')) doiTenTheoPhieu(r);
     if (doiTT || doiChu || doiTay) theoTrangThai(dong, nguoi);
   });
+  if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
 }
 
 /** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
@@ -959,11 +1003,7 @@ function traThe(r, nguoi) {
     const k = khoThe(), tra = [];
     k.v.forEach((x, i) => {
       if (String(k.o(i, 'Mã phiếu')) !== ma || String(k.o(i, 'Chưa nhận thẻ')).toLowerCase() !== 'x') return;
-      const goc = /lấy từ danh sách (W\d)/.exec(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') === 0).join(' '));
-      if (goc) k.dat(i, 'Tòa', goc[1]);   // trả về danh sách gốc
-      ['Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu'].forEach(c => k.dat(i, c, ''));
-      k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') !== 0).join('\n')));
-      k.dat(i, 'Tình trạng', 'Trống');
+      traMotThe(k, i, ma);
       tra.push(k.o(i, 'Số thẻ'));
     });
     const sp = sheet(SH.PHIEU), p = timPhieu(ma);

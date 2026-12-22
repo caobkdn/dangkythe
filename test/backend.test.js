@@ -413,6 +413,25 @@ t('phiếu nhập tay trên Sheet: tự tạo mã, Tên chủ nhà, cấp thẻ 
   assert(/nhập tay/.test(khoTheo(e, 10596)['Ghi chú']));
 });
 
+t('xóa tay trên Phiếu: xóa dòng / xóa ô Thẻ đã cấp thì Kho trả thẻ về Trống, thẻ đã nhận giữ nguyên', () => {
+  const e = moiKho();
+  const r1 = phieuThe(e, '1205', 2), r2 = phieuThe(e, '0201', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), dong = ma => sp.rows.findIndex(x => x[0] === ma);
+  [r1, r2].forEach(r => { const i = dong(r.data.ma); sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới')); });
+  const t1 = sp.rows[dong(r1.data.ma)][c('Thẻ đã cấp')].split(', '), t2 = sp.rows[dong(r2.data.ma)][c('Thẻ đã cấp')];
+  assert.strictEqual(t1.length, 2);
+  // xóa ô Thẻ đã cấp của phiếu 1
+  const i1 = dong(r1.data.ma); sp.rows[i1][c('Thẻ đã cấp')] = '';
+  e.khiSuaSheet(suKien('Phiếu', i1 + 1, c('Thẻ đã cấp') + 1, t1.join(', ')));
+  t1.forEach(n => assert.strictEqual(khoTheo(e, Number(n))['Tình trạng'], 'Trống'));
+  assert.strictEqual(khoTheo(e, Number(t2))['Tình trạng'], 'Đã cấp');
+  // phiếu 2: đã nhận thẻ thì xóa dòng vẫn giữ; chưa nhận thì trả
+  sp.rows.splice(dong(r2.data.ma), 1); e.khiDoiSheet({ changeType: 'REMOVE_ROW' });
+  const k2 = khoTheo(e, Number(t2));
+  assert.deepStrictEqual([k2['Tình trạng'], k2['Mã phiếu'], k2['Căn']], ['Trống', '', '']);
+  assert(/Phiếu bị xóa, trả thẻ về kho/.test(e._sheets['Nhật ký'].rows.slice(-1)[0][3]));
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
