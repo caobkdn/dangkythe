@@ -511,6 +511,17 @@ t('tiêu đề Kho thẻ có ghi chú dòng 2 (Mã thẻ 10 số\\n(W3)) vẫn c
   assert.strictEqual(sp.rows[i][c('Thẻ đã cấp')], '10596');
 });
 
+t('Gắn xe vào thẻ chỉ ghi biển số: dùng thẻ đã cấp của phiếu, hoặc thẻ duy nhất của căn', () => {
+  const e = moiKho();
+  const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
+  const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên')] = 'X';
+  row[c('Số thẻ')] = 1; row[c('Gắn xe vào thẻ')] = '75H1- 367.34'; sp.rows.push(row); const i = sp.rows.length - 1;
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Gắn xe vào thẻ') + 1, ''));
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const the = sp.rows[i][c('Thẻ đã cấp')];
+  assert.strictEqual(khoTheo(e, Number(the))['Biển số xe'], '75H1- 367.34');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

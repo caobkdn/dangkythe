@@ -763,7 +763,10 @@ function xuLySua(e) {
     tinhLaiDong(dong);
     if (doiChu && String(r['Thẻ đã cấp'] || '')) doiTenTheoPhieu(r);
     if (doiTT || doiChu || doiTay) theoTrangThai(dong, nguoi);
-    if (doiGan) ganXeKho(r, nguoi);
+    if (doiGan || doiTT || doiTay) {   // sau khi cấp thẻ: chép biển số vào thẻ vừa cấp
+      const r2 = docDong(sp.getRange(dong, 1, 1, COT_PHIEU.length).getValues()[0]);
+      if (String(r2['Gắn xe vào thẻ'] || '').trim() && (doiGan || String(r2['Thẻ đã cấp'] || ''))) ganXeKho(r2, nguoi);
+    }
   });
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
 }
@@ -859,10 +862,19 @@ function suaMaPhieuTay() {
  *  Nhiều xe trên một thẻ cũng được. Biển số cũ của thẻ (không do phiếu nào ghi) được giữ ở Ghi chú. */
 function ganXeKho(r, nguoi) {
   const nd = String(r['Gắn xe vào thẻ'] || '').trim(), ma = String(r['Mã phiếu'] || '');
-  const so = (nd.match(/\d{5,6}/g) || []).filter((x, i, a) => a.indexOf(x) === i);
-  if (!so.length || !bangTinh().getSheetByName(SH.KHO)) return [];
+  if (!nd || !bangTinh().getSheetByName(SH.KHO)) return [];
   const k = khoThe(), xong = [];
-  const toa = String(r['Tòa'] || '').trim().toUpperCase();
+  const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
+  // thẻ nào: số thẻ ghi trong ô → không có thì thẻ đã cấp của phiếu → không có thì thẻ duy nhất của căn
+  let so = (nd.match(/\d{5,6}/g) || []);
+  if (!so.length) so = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
+  if (!so.length) {
+    const cua = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Tòa')).trim().toUpperCase() === toa &&
+      String(k.o(i, 'Tình trạng')) === 'Đã cấp' && chuanCan(k.o(i, 'Căn')) === can);
+    if (cua.length === 1) so = [String(k.o(cua[0], 'Số thẻ')).replace(/\D/g, '')];
+  }
+  so = so.filter((x, i, a) => a.indexOf(x) === i);
+  if (!so.length) return [];
   so.forEach(n => {
     const ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Số thẻ')).replace(/\D/g, '') === n);
     const i = ds.length > 1 ? (ds.filter(j => String(k.o(j, 'Tòa')).trim().toUpperCase() === toa)[0] ?? ds[0]) : ds[0];
