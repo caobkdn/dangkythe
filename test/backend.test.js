@@ -432,6 +432,33 @@ t('xóa tay trên Phiếu: xóa dòng / xóa ô Thẻ đã cấp thì Kho trả 
   assert(/Phiếu bị xóa, trả thẻ về kho/.test(e._sheets['Nhật ký'].rows.slice(-1)[0][3]));
 });
 
+t('nhập tay ghi "CSKH" ở cột Mã phiếu: mỗi phiếu được mã riêng, không cấp chồng; suaMaPhieuTay sửa dữ liệu cũ', () => {
+  const e = moiKho();
+  const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
+  const them = (can, so) => { const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = can; row[c('Họ tên')] = 'X';
+    row[c('Số thẻ')] = so; row[c('Trạng thái')] = 'Đã chuyển BPKT'; sp.rows.push(row); const i = sp.rows.length - 1;
+    e.khiSuaSheet(suKien('Phiếu', i + 1, c('Số thẻ') + 1, '')); return i; };
+  const a1 = them('1205', 1), a2 = them('0201', 1);
+  assert(e.laMaPhieu(sp.rows[a1][0]) && e.laMaPhieu(sp.rows[a2][0]) && sp.rows[a1][0] !== sp.rows[a2][0]);
+  assert.strictEqual(sp.rows[a1][c('Người xử lý')], 'CSKH');
+  const t1 = sp.rows[a1][c('Thẻ đã cấp')], t2 = sp.rows[a2][c('Thẻ đã cấp')];
+  assert(t1 && t2 && t1 !== t2, t1 + ' / ' + t2);
+  assert.strictEqual(khoTheo(e, Number(t1))['Tình trạng'], 'Đã cấp'); assert.strictEqual(khoTheo(e, Number(t2))['Tình trạng'], 'Đã cấp');
+  // dữ liệu cũ: 2 phiếu cùng "CSKH" cùng ghi một số thẻ, Kho chỉ giữ cho phiếu sau
+  sp.rows[a1][0] = 'CSKH'; sp.rows[a2][0] = 'CSKH'; sp.rows[a1][c('Thẻ đã cấp')] = t2;
+  const k2 = e._sheets['Kho thẻ'], kh = k2.rows[0], ki = k2.rows.findIndex(x => String(x[kh.indexOf('Số thẻ')]) === String(t2));
+  k2.rows[ki][kh.indexOf('Mã phiếu')] = 'CSKH';
+  const k1 = k2.rows.findIndex(x => String(x[kh.indexOf('Số thẻ')]) === String(t1)); k2.rows[k1][kh.indexOf('Tình trạng')] = 'Trống'; k2.rows[k1][kh.indexOf('Mã phiếu')] = ''; k2.rows[k1][kh.indexOf('Chưa nhận thẻ')] = '';
+  e.suaMaPhieuTay();
+  const m1 = sp.rows[a1][0], m2 = sp.rows[a2][0];
+  assert(e.laMaPhieu(m1) && e.laMaPhieu(m2) && m1 !== m2);
+  assert.strictEqual(sp.rows[a2][c('Thẻ đã cấp')], t2, 'phiếu khớp Kho giữ thẻ');
+  assert.strictEqual(khoTheo(e, Number(t2))['Mã phiếu'], m2);
+  const n1 = sp.rows[a1][c('Thẻ đã cấp')];
+  assert(n1 && n1 !== t2, 'phiếu kia được cấp thẻ khác: ' + n1);
+  assert.strictEqual(khoTheo(e, Number(n1))['Mã phiếu'], m1);
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

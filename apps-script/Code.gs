@@ -761,16 +761,63 @@ function xuLySua(e) {
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
 }
 
+/** Mã phiếu do hệ thống tạo, ví dụ W1.1205-T1222-001-ABC (bản cũ: W3-T1208-001-3PP). */
+function laMaPhieu(ma) { return /^W[1-4].*-T\d{4}-\d{3}-[A-Z0-9]{3}$/i.test(String(ma || '').trim()); }
+
+/** Chạy tay một lần: sửa các phiếu nhập tay ghi chữ (ví dụ "CSKH") ở cột Mã phiếu, nhiều phiếu trùng một mã nên Kho thẻ cấp chồng.
+ *  Mỗi phiếu được mã riêng. Thẻ trong Kho khớp đúng căn của phiếu thì giữ và đổi sang mã mới; còn lại xóa số thẻ trên phiếu,
+ *  trả thẻ sai về Trống rồi cấp lại theo trạng thái. */
+function suaMaPhieuTay() {
+  const sp = sheet(SH.PHIEU), n = sp.getLastRow();
+  if (n < 2) return;
+  const v = sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues(), sua = [];
+  const k = khoThe(), daGiu = {};
+  v.forEach((x, j) => {
+    const r = docDong(x), nhan = String(r['Mã phiếu'] || '').trim();
+    if (!nhan || laMaPhieu(nhan)) return;
+    const dong = j + 2, toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
+    if (!/^W[1-4]$/.test(toa) || !canHopLe(can)) return;
+    const ma = taoMa(toa, can, r['Thời gian gửi'] instanceof Date ? r['Thời gian gửi'] : new Date());
+    const cuaPhieu = (String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || []);
+    const giu = [];
+    k.v.forEach((y, i) => {
+      const so = String(k.o(i, 'Số thẻ')).replace(/\D/g, '');
+      if (daGiu[i] || String(k.o(i, 'Mã phiếu')).trim().toLowerCase() !== nhan.toLowerCase() || cuaPhieu.indexOf(so) < 0 ||
+          chuanCan(k.o(i, 'Căn')) !== can || String(k.o(i, 'Tòa')).trim().toUpperCase() !== toa) return;
+      daGiu[i] = 1; giu.push(so);
+      k.dat(i, 'Mã phiếu', ma);
+      k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').map(l => l.indexOf('[' + nhan + ']') === 0 ? '[' + ma + ']' + l.slice(nhan.length + 2) : l).join('\n')));
+    });
+    const c = t => COT_PHIEU.indexOf(t) + 1;
+    sp.getRange(dong, c('Mã phiếu')).setValue(ma);
+    if (!String(r['Người xử lý'] || '')) sp.getRange(dong, c('Người xử lý')).setValue(txt(nhan));
+    if (!(r['Thời gian gửi'] instanceof Date)) sp.getRange(dong, c('Thời gian gửi')).setValue(new Date());
+    sp.getRange(dong, c('Thẻ đã cấp')).setValue(giu.length === cuaPhieu.length && giu.length ? txt(giu.join(', ')) : '');
+    sheet(SH.NK).appendRow([new Date(), ma, 'Hệ thống', txt('Đổi chữ "' + nhan + '" ở cột Mã phiếu thành mã riêng' + (giu.length ? ', giữ thẻ ' + giu.join(', ') : ''))]);
+    sua.push(dong);
+  });
+  donKho('Sửa mã phiếu nhập tay');   // thẻ còn mang mã chữ cũ → Trống
+  sua.forEach(d => theoTrangThai(d, 'Sửa mã phiếu nhập tay'));
+  Logger.log('Đã sửa ' + sua.length + ' phiếu: dòng ' + sua.join(', '));
+  sua.forEach(d => { const r = docDong(sp.getRange(d, 1, 1, COT_PHIEU.length).getValues()[0]); Logger.log('Dòng ' + d + ': ' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Mã phiếu'] + ' · thẻ ' + r['Thẻ đã cấp']); });
+}
+
 /** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
  *  khi đã có Tòa + Căn, để Kho thẻ cấp thẻ giống phiếu gửi từ app. Chỉ điền ô đang trống. */
 function boSungPhieuTay(sp, dong, r) {
   const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
   if (!/^W[1-4]$/.test(toa) || !canHopLe(can)) return r;
   const dat = (cot, gt) => { if (String(r[cot] || '') !== '') return; sp.getRange(dong, COT_PHIEU.indexOf(cot) + 1).setValue(gt); r[cot] = gt; };
+  const nhan = String(r['Mã phiếu'] || '').trim();
+  if (nhan && !laMaPhieu(nhan)) {   // ghi chữ như "CSKH" vào cột Mã phiếu: chuyển sang Người xử lý, tạo mã riêng
+    dat('Người xử lý', txt(nhan));
+    r['Mã phiếu'] = '';
+  }
   if (!r['Mã phiếu']) {
     const bay = new Date();
-    dat('Mã phiếu', taoMa(toa, can, bay)); dat('Thời gian gửi', bay);
-    sheet(SH.NK).appendRow([bay, r['Mã phiếu'], 'Sửa trên Google Sheet', 'Tạo mã cho phiếu nhập tay']);
+    const ma = taoMa(toa, can, bay);
+    sp.getRange(dong, COT_PHIEU.indexOf('Mã phiếu') + 1).setValue(ma); r['Mã phiếu'] = ma; dat('Thời gian gửi', bay);
+    sheet(SH.NK).appendRow([bay, ma, 'Sửa trên Google Sheet', 'Tạo mã cho phiếu nhập tay' + (nhan && nhan !== ma ? ' (thay chữ "' + nhan + '" ở cột Mã phiếu)' : '')]);
   }
   dat('Trạng thái', 'Mới');
   if (Number(r['Số thẻ']) > 0) dat('Việc cần làm', VIEC.LAM_THE);
