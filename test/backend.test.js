@@ -397,6 +397,22 @@ t('sửa trên Sheet: đổi Trạng thái sang Đã chuyển BPKT cũng tự c�
   assert.strictEqual(khoTheo(e, 10596)['Tên trên danh sách'], 'Trần Thị C 2');
 });
 
+t('phiếu nhập tay trên Sheet: tự tạo mã, Tên chủ nhà, cấp thẻ khi Đã chuyển BPKT', () => {
+  const e = moiKho();
+  const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
+  const row = hd.map(() => ''); row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên')] = 'Cô Hoa'; row[c('Số thẻ')] = 2;
+  sp.rows.push(row); const i = sp.rows.length - 1;
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Số thẻ') + 1, ''));
+  assert(/^W1\.1205-T/.test(sp.rows[i][c('Mã phiếu')]), sp.rows[i][c('Mã phiếu')]);
+  assert.deepStrictEqual([sp.rows[i][c('Trạng thái')], sp.rows[i][c('Việc cần làm')], sp.rows[i][c('Tên chủ nhà')]], ['Mới', 'Làm thẻ cư dân', 'Trần Văn A']);
+  assert.strictEqual(sp.rows[i][c('Thẻ đã cấp')], '', 'chưa cấp khi còn Mới');
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  assert.strictEqual(sp.rows[i][c('Thẻ đã cấp')], '10596, 10598');
+  assert.strictEqual(khoTheo(e, 10598)['Tên trên danh sách'], 'Trần Văn A 3');
+  assert(/nhập tay/.test(khoTheo(e, 10596)['Ghi chú']));
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

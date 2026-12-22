@@ -694,13 +694,16 @@ function xuLySua(e) {
   if (r0 > r1) return;
   const trong = t => { const k = COT_PHIEU.indexOf(t) + 1; return k >= c0 && k <= c1; };
   const doiTT = trong('Trạng thái'), doiChu = trong('Tên chủ nhà');
-  if (!doiTT && !doiChu && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
+  const doiTay = ['Mã phiếu', 'Tòa', 'Căn', 'Họ tên', 'Tư cách', 'Số thẻ', 'Lý do làm thẻ'].some(trong);   // phiếu nhập tay trên Sheet
+  if (!doiTT && !doiChu && !doiTay && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
   const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
   const motO = e.range.getNumRows() === 1 && c0 === c1;
   const sp = sheet(SH.PHIEU), cLuc = COT_PHIEU.indexOf('Cập nhật lúc') + 1;
   const v = sp.getRange(r0, 1, r1 - r0 + 1, COT_PHIEU.length).getValues();
   v.forEach((row, i) => {
-    const r = docDong(row), dong = r0 + i;
+    let r = docDong(row);
+    const dong = r0 + i;
+    if (doiTay || doiTT) r = boSungPhieuTay(sp, dong, r);
     if (!r['Mã phiếu']) return;
     const moi = String(r['Trạng thái'] || ''), cu = motO ? String(e.oldValue || '') : '';
     if (doiTT && TRANG_THAI.indexOf(moi) >= 0 && cu !== moi) {
@@ -710,8 +713,25 @@ function xuLySua(e) {
     }
     tinhLaiDong(dong);
     if (doiChu && String(r['Thẻ đã cấp'] || '')) doiTenTheoPhieu(r);
-    if (doiTT || doiChu) theoTrangThai(dong, nguoi);
+    if (doiTT || doiChu || doiTay) theoTrangThai(dong, nguoi);
   });
+}
+
+/** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
+ *  khi đã có Tòa + Căn, để Kho thẻ cấp thẻ giống phiếu gửi từ app. Chỉ điền ô đang trống. */
+function boSungPhieuTay(sp, dong, r) {
+  const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
+  if (!/^W[1-4]$/.test(toa) || !canHopLe(can)) return r;
+  const dat = (cot, gt) => { if (String(r[cot] || '') !== '') return; sp.getRange(dong, COT_PHIEU.indexOf(cot) + 1).setValue(gt); r[cot] = gt; };
+  if (!r['Mã phiếu']) {
+    const bay = new Date();
+    dat('Mã phiếu', taoMa(toa, can, bay)); dat('Thời gian gửi', bay);
+    sheet(SH.NK).appendRow([bay, r['Mã phiếu'], 'Sửa trên Google Sheet', 'Tạo mã cho phiếu nhập tay']);
+  }
+  dat('Trạng thái', 'Mới');
+  if (Number(r['Số thẻ']) > 0) dat('Việc cần làm', VIEC.LAM_THE);
+  if (!String(r['Tên chủ nhà'] || '')) { const t = tenChuTuKho(toa, can); if (t) dat('Tên chủ nhà', txt(t)); }
+  return r;
 }
 
 /* ======================= ĐỊNH DẠNG TRANG TÍNH "PHIẾU" ======================= */
@@ -875,7 +895,9 @@ function capThe(dong, nguoi) {
     const r = docDong(sp.getRange(dong, 1, 1, COT_PHIEU.length).getValues()[0]);
     if (String(r['Thẻ đã cấp'] || '')) return { theCap: String(r['Thẻ đã cấp']) };
     let ct = {}; try { ct = JSON.parse(r['Chi tiết (JSON)'] || '{}'); } catch (e) { /* để trống */ }
-    const lt = ct.LAM_THE;
+    let lt = ct.LAM_THE;
+    if (!lt && Number(r['Số thẻ']) > 0)   // phiếu nhập tay: không có JSON, đọc từ cột Số thẻ / Lý do làm thẻ
+      lt = { lyDo: chu(r['Lý do làm thẻ'], 60) || 'Làm thẻ (nhập tay)', soThe: Number(r['Số thẻ']), nguoiDung: [] };
     if (!lt) return {};
     const so = Math.round(Number(lt.soThe) || Number(r['Số thẻ']) || 0);
     if (!so) return {};
