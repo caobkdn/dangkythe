@@ -472,6 +472,22 @@ t('capNhatToanBo: điền bù Tên chủ nhà phiếu cũ và cột mới sheet 
   assert.deepStrictEqual([v[hx.indexOf('Họ tên')], v[hx.indexOf('Tên trên thẻ')]], ['Lê Văn Gắn', '10001: Trần Văn A']);
 });
 
+t('Kho thẻ có cột Cập nhật lúc: tự ghi khi hệ thống cấp và khi sửa tay; sửa tay sang Đã cấp thì ghi Ngày cấp', () => {
+  const e = moiKho();
+  const r = phieuThe(e, '1205', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const ks = e._sheets['Kho thẻ'], kh = ks.rows[0], cl = kh.indexOf('Cập nhật lúc');
+  assert(cl > 0, 'có cột');
+  const laNgay = x => Object.prototype.toString.call(x) === '[object Date]';
+  assert(laNgay(ks.rows.find(x => x[1] === 10596)[cl]));
+  // sửa tay một thẻ W3 trong Kho
+  const j = ks.rows.findIndex(x => String(x[kh.indexOf('Số thẻ')]) === '10599');
+  ks.rows[j][kh.indexOf('Tình trạng')] = 'Đã cấp'; ks.rows[j][kh.indexOf('Căn')] = '0501';
+  e.khiSuaSheet(suKien('Kho thẻ', j + 1, kh.indexOf('Căn') + 1, ''));
+  assert(laNgay(ks.rows[j][cl])); assert(laNgay(ks.rows[j][kh.indexOf('Ngày cấp')]));
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

@@ -55,6 +55,8 @@ const COT_NK = ['Thời gian', 'Mã phiếu', 'Người xử lý', 'Nội dung']
 /** Kho thẻ: mỗi thẻ vật lý một dòng, gộp W1–W4. Hệ thống đọc theo tên cột. */
 const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Mã thẻ 8 số', 'Mã thẻ 10 số',
   'Biển số xe', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu', 'Ghi chú', 'Tên cũ (gốc)', 'Căn cũ (gốc)'];
+/** Cột thêm sau, tự tạo ở cuối Kho thẻ nếu chưa có. */
+const C_KHO_LUC = 'Cập nhật lúc';
 const TT_KHO = ['Trống', 'Đã cấp', 'Cần xem', 'Không dùng'];
 /** Từ các trạng thái này trở đi, phiếu làm thẻ được tự cấp thẻ trống (nếu chưa cấp). */
 const TT_CAP_THE = ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
@@ -731,6 +733,7 @@ function traMotThe(k, i, ma) {
 }
 
 function xuLySua(e) {
+  if (e && e.range && e.range.getSheet().getName() === SH.KHO) return xuLySuaKho(e);
   if (!e || !e.range || e.range.getSheet().getName() !== SH.PHIEU) return;
   const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
   const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
@@ -793,8 +796,18 @@ function capNhatToanBo() {
       if (doi) { sx.getRange(j + 2, c('Họ tên') + 1, 1, 3).setValues([[x[c('Họ tên')], x[c('Tên trên thẻ')], x[c('Mã thẻ')]]]); dXe++; }
     });
   }
+  let dKho = 0;
+  if (bangTinh().getSheetByName(SH.KHO)) {   // Kho thẻ: thẻ đã cấp chưa có Cập nhật lúc → lấy Ngày cấp
+    const k = khoThe(), ks = k.s, cot = ks.getRange(1, 1, 1, ks.getLastColumn()).getValues()[0].map(x => String(x).trim());
+    const cL = cot.indexOf(C_KHO_LUC), cN = cot.indexOf('Ngày cấp');
+    if (k.v.length) {
+      const o = k.v.map(x => [x[cL] || (x[cN] instanceof Date ? x[cN] : '')]);
+      dKho = k.v.filter(x => !x[cL] && x[cN] instanceof Date).length;
+      if (dKho) ks.getRange(2, cL + 1, o.length, 1).setValues(o);
+    }
+  }
   lamDepPhieu(); lamDepXe(); if (bangTinh().getSheetByName(SH.KHO)) lamDepKho();
-  Logger.log('Điền Tên chủ nhà cho ' + dPhieu + ' phiếu; cập nhật ' + dXe + ' dòng sheet Xe.');
+  Logger.log('Điền Tên chủ nhà cho ' + dPhieu + ' phiếu; cập nhật ' + dXe + ' dòng sheet Xe; ghi Cập nhật lúc cho ' + dKho + ' thẻ trong Kho.');
 }
 
 /** Mã phiếu do hệ thống tạo, ví dụ W1.1205-T1222-001-ABC (bản cũ: W3-T1208-001-3PP). */
@@ -836,6 +849,22 @@ function suaMaPhieuTay() {
   sua.forEach(d => theoTrangThai(d, 'Sửa mã phiếu nhập tay'));
   Logger.log('Đã sửa ' + sua.length + ' phiếu: dòng ' + sua.join(', '));
   sua.forEach(d => { const r = docDong(sp.getRange(d, 1, 1, COT_PHIEU.length).getValues()[0]); Logger.log('Dòng ' + d + ': ' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Mã phiếu'] + ' · thẻ ' + r['Thẻ đã cấp']); });
+}
+
+/** Sửa tay trên Kho thẻ (ví dụ cấp tay thẻ W3): ghi Cập nhật lúc; thẻ chuyển sang Đã cấp mà chưa có Ngày cấp thì ghi hôm nay. */
+function xuLySuaKho(e) {
+  const s = bangTinh().getSheetByName(SH.KHO), nc = s.getLastColumn();
+  let td = s.getRange(1, 1, 1, nc).getValues()[0].map(x => String(x).trim());
+  if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, nc + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
+  const c = t => td.indexOf(t) + 1, cLuc = c(C_KHO_LUC), cNgay = c('Ngày cấp');
+  const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
+  const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
+  if (r0 > r1 || (c0 === c1 && (c0 === cLuc || c0 === cNgay))) return;
+  const v = s.getRange(r0, 1, r1 - r0 + 1, td.length).getValues(), luc = new Date();
+  v.forEach((x, j) => {
+    s.getRange(r0 + j, cLuc).setValue(luc);
+    if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(luc);
+  });
 }
 
 /** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
@@ -950,12 +979,17 @@ function lamDepXe() {
 function khoThe() {
   const s = bangTinh().getSheetByName(SH.KHO);
   if (!s) throw new Error('Chưa có trang tính "Kho thẻ": nhập file Kho-the-W1-W4.xlsx vào Sheet trước.');
-  const n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(x => String(x).trim());
+  let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(x => String(x).trim());
+  if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, n + 1).setValue(C_KHO_LUC); n++; td.push(C_KHO_LUC); }
   const ci = {};
-  COT_KHO.forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
+  COT_KHO.concat(C_KHO_LUC).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
   const v = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, n).getValues() : [];
   const o = (i, k) => v[i][ci[k]];
-  const dat = (i, k, x) => { s.getRange(i + 2, ci[k] + 1).setValue(x); v[i][ci[k]] = String(x).replace(/^'/, ''); };
+  const daGhiLuc = {};
+  const dat = (i, k, x) => {
+    s.getRange(i + 2, ci[k] + 1).setValue(x); v[i][ci[k]] = String(x).replace(/^'/, '');
+    if (!daGhiLuc[i]) { daGhiLuc[i] = 1; const luc = new Date(); s.getRange(i + 2, ci[C_KHO_LUC] + 1).setValue(luc); v[i][ci[C_KHO_LUC]] = luc; }
+  };
   return { s: s, v: v, o: o, dat: dat };
 }
 
@@ -1161,11 +1195,13 @@ function lamDepKho() {
   const s = bangTinh().getSheetByName(SH.KHO);
   if (!s || s.getLastRow() < 1) return;
   const td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(x => String(x).trim());
+  if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, td.length + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
   const c = t => td.indexOf(t) + 1, n = Math.max(s.getMaxRows() - 1, 1);
   s.getRange(1, 1, 1, td.length).setBackground('#1e7d4f').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   s.setFrozenRows(1); s.setFrozenColumns(Math.max(c('Số thẻ'), 1));
   ['Căn', 'Mã thẻ 8 số', 'Mã thẻ 10 số', 'Tên cũ (gốc)', 'Căn cũ (gốc)'].forEach(t => { if (c(t)) s.getRange(2, c(t), n, 1).setNumberFormat('@'); });
   if (c('Ngày cấp')) s.getRange(2, c('Ngày cấp'), n, 1).setNumberFormat('dd/MM/yyyy');
+  if (c(C_KHO_LUC)) { s.getRange(2, c(C_KHO_LUC), n, 1).setNumberFormat('dd/MM/yyyy HH:mm'); s.setColumnWidth(c(C_KHO_LUC), 120); }
   if (c('Tình trạng')) {
     const o = s.getRange(2, c('Tình trạng'), n, 1);
     o.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(TT_KHO, true).build()).setHorizontalAlignment('center').setFontWeight('bold');
