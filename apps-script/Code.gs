@@ -1294,9 +1294,9 @@ function lamDepKho() {
     if (c('Tòa')) Object.keys(MAU_TOA).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied('=UPPER(TRIM($' + chuCotT(c('Tòa')) + '2))="' + t + '"').setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges(rToa).build()));
     if (c(C_KHO_MACAN)) s.getRange(2, c(C_KHO_MACAN), n, 1).setNumberFormat('@').setFontWeight('bold');
-    if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng */
+    if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng (ô Tòa, Mã căn, Tình trạng giữ màu riêng) */
       const chuCot = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
-      luat.unshift(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')
+      luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')
         .setBackground('#fff3b0').setRanges([s.getRange(2, 1, n, td.length)]).build());
     }
     s.setConditionalFormatRules(luat);
