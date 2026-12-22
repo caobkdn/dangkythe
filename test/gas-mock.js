@@ -57,6 +57,7 @@ class Range {
   setValues(vs) { vs.forEach((row, i) => row.forEach((v, j) => this._set(this.r + i, this.c + j, v))); return this; }
   setValue(v) { this._set(this.r, this.c, v); return this; }
   _set(r, c, v) { while (this.s.rows.length < r) this.s.rows.push([]); this.s.rows[r - 1][c - 1] = cellIn(v); }
+  clearContent() { for (let i = 0; i < this.nr; i++) { const row = this.s.rows[this.r - 1 + i]; if (!row) continue; for (let j = 0; j < this.nc; j++) if (this.c - 1 + j < row.length) row[this.c - 1 + j] = ''; } while (this.s.rows.length && this.s.rows[this.s.rows.length - 1].every(x => x === '' || x === undefined)) this.s.rows.pop(); return this; }
   setFontWeight() { return this; } setBackground() { return this; } setNumberFormat() { return this; } setDataValidation() { return this; }
   setRichTextValues(vs) { vs.forEach((row, i) => { this.s.rich[this.r + i + ',' + this.c] = row[0]; }); return this; }
   createTextFinder(t) {

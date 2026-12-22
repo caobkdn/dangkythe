@@ -589,6 +589,32 @@ t('nhắc Telegram mỗi sáng: phiếu kẹt BPKT, thẻ xong quá 7 ngày chư
   assert.strictEqual(e.nhacHangNgay(), '', 'không có gì thì không gửi');
 });
 
+t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong → Xe ghi giờ, Kho có biển số, dòng biến mất', () => {
+  const e = moiKho();
+  const k = e._sheets['Kho thẻ']; k.rows.push(dongKho({ 'Tòa': 'W1', 'Số thẻ': 10292, 'Tình trạng': 'Đã cấp', 'Căn': '1205', 'Mã thẻ 10 số': '0905770766', 'Biển số xe': '75B-111.11' }));
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Nguyễn Thị Thuê', sdt: '0905333444', tuCach: 'Chủ sở hữu', camKet: [true, true, true],
+    viec: ['GAN_XE'], ganXe: { maThe: '10001, 10292', bien: ['75A-999.99'] } }]);
+  assert(r.ok, JSON.stringify(r));
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã tiếp nhận';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const v = e._sheets['Việc gắn xe'];
+  assert(v, 'có sheet Việc gắn xe');
+  const ds = v.rows.slice(1).filter(x => x[11] === r.data.ma);
+  assert.deepStrictEqual(ds.map(x => String(x[5])), ['10001', '10292']);
+  assert.strictEqual(ds[0][1], 'W1.1205'); assert.strictEqual(String(ds[0][4]), '75A-999.99');
+  assert.strictEqual(String(ds[1][7]), '0905770766', 'có mã thẻ 10 số');
+  const j = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10001');
+  v.rows[j][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j + 1, 1, 'false'));
+  assert(v.rows.some(x => x[11] === r.data.ma && x[0] === true), 'tích một phần thì vẫn giữ');
+  const j2 = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10292');
+  v.rows[j2][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j2 + 1, 1, 'false'));
+  assert(!v.rows.some(x => x[11] === r.data.ma), 'tích đủ thì dòng biến mất');
+  const xe = e._sheets['Xe'], h = xe.rows[0];
+  assert(String(xe.rows.find(x => x[0] === r.data.ma)[h.indexOf('Đã tích hợp')]).length > 5);
+  assert.strictEqual(khoTheo(e, 10292)['Biển số xe'], '75B-111.11, 75A-999.99');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
