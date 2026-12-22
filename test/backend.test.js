@@ -63,9 +63,9 @@ t('phiếu nhiều việc: làm thẻ lần đầu 2 thẻ + gửi xe mới + �
   ma1 = r.data.ma;
   assert(/^W1\.1205-T\d{4}-001-[A-Z2-9]{3}$/.test(ma1), ma1);
   assert.strictEqual(r.data.phi, 2 * 100000 + 80000 + 60000, 'thẻ đồng giá 100.000đ + xe máy 80.000đ + xe đạp 60.000đ');
-  const p = env._sheets['Phiếu'].rows[1];
-  assert.strictEqual(p[5], '0905123456', 'giữ số 0 đầu SĐT');
-  assert.strictEqual(p[3], '1205');
+  const p = env._sheets['Phiếu'].rows[1], hp0 = env._sheets['Phiếu'].rows[0];
+  assert.strictEqual(p[hp0.indexOf('Số điện thoại')], '0905123456', 'giữ số 0 đầu SĐT');
+  assert.strictEqual(p[3], '1205'); assert.strictEqual(p[hp0.indexOf('Mã căn')], 'W1.1205');
   assert.strictEqual(env._sheets['Xe'].rows.length, 3);
   assert.strictEqual(env._sheets['Xe'].rows[1][6], '75B1-678.90');
   assert.strictEqual(env._files.length, 1);
@@ -92,7 +92,7 @@ t('chặn công thức trong ô (=, +, -, @)', () => {
   const r = post(env, 'guiPhieu', [d]);
   assert(r.ok, r.error);
   const p = env._sheets['Phiếu'].rows[3];
-  assert.strictEqual(p[4], '=HYPERLINK("x")', 'ghi dạng chữ, không thành công thức');
+  assert.strictEqual(p[env._sheets['Phiếu'].rows[0].indexOf('Họ tên')], '=HYPERLINK("x")', 'ghi dạng chữ, không thành công thức');
 });
 
 t('hủy thẻ lý do khác + ngày sai định dạng', () => {
@@ -217,7 +217,7 @@ t('chuyển trang tính Phiếu cấu trúc cũ sang cột tách sẵn, có sao 
   e6._sheets['Danh sách phiếu'] = s6.constructor ? new s6.constructor('Danh sách phiếu') : {};
   e6.caiDat();
   const hd = e6._sheets['Phiếu'].rows[0], r = e6._sheets['Phiếu'].rows[1], c = k => hd.indexOf(k);
-  assert.strictEqual(hd.length, 33); assert.strictEqual(hd[8], 'Trạng thái');
+  assert.strictEqual(hd.length, 34); assert.strictEqual(hd[4], 'Mã căn'); assert.strictEqual(r[4], 'W2.0102');
   assert.strictEqual(r[c('Căn')], '0102', 'giữ số 0 đầu'); assert.strictEqual(r[c('Số điện thoại')], '0905000111');
   assert.strictEqual(r[c('Trạng thái')], 'Đã chuyển BPKT'); assert.strictEqual(r[c('Phản hồi cho cư dân')], 'Đã nhận');
   assert.strictEqual(r[c('Số thẻ')], 1); assert.strictEqual(r[c('Người dùng thẻ')], 'Thẻ 1: Lan');
@@ -292,7 +292,7 @@ t('đổi trạng thái cũ sang 5 bước mới (Phiếu và Xe)', () => {
 t('chuyển Phiếu 31 cột (bản 12) sang 33 cột có Tên chủ nhà, Thẻ đã cấp, giữ dữ liệu', () => {
   const e8 = makeEnv(); e8.caiDat();
   const sp = e8._sheets['Phiếu'], moi = sp.rows[0], cu = moi.filter(k => k !== 'Tên chủ nhà' && k !== 'Thẻ đã cấp');
-  assert.strictEqual(cu.length, 31);
+  assert.strictEqual(cu.length, 32);
   const ct = { LAM_THE: { lyDo: 'Làm thêm thẻ', soThe: 2, nguoiDung: [] } };
   const r = {}; cu.forEach(k => r[k] = '');
   Object.assign(r, { 'Mã phiếu': 'W1.1205-T1221-001-AAA', 'Tòa': 'W1', 'Căn': '1205', 'Họ tên': 'Chị Hoa', 'Số điện thoại': '0905000111',

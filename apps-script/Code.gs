@@ -40,10 +40,10 @@ const LY_DO_THE = ['Làm thẻ lần đầu', 'Làm thêm thẻ', 'Thay thẻ b�
 const LY_DO_HUY = ['Chuyển nhượng / chuyển đi', 'Hết hợp đồng thuê', 'Mất thẻ', 'Thẻ hỏng, không dùng nữa'];
 const LOAI_XE = ['Ô tô (đỗ trong nhà)', 'Ô tô (đỗ ngoài trời)', 'Xe máy', 'Xe máy điện / xe đạp điện', 'Xe đạp'];
 
-const COT_PHIEU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Họ tên', 'Số điện thoại', 'Tư cách',
-  'Việc cần làm', 'Trạng thái',
-  'Số thẻ', 'Lý do làm thẻ', 'Người dùng thẻ', 'Tên chủ nhà', 'Thẻ đã cấp', 'Số xe', 'Xe đăng ký mới',
-  'Gắn xe vào thẻ', 'Thay đổi thông tin xe', 'Ngừng gửi xe', 'Hủy thẻ',
+const COT_PHIEU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Mã căn',
+  'Việc cần làm', 'Lý do làm thẻ', 'Số thẻ', 'Tên chủ nhà', 'Gắn xe vào thẻ',
+  'Số điện thoại', 'Trạng thái', 'Thẻ đã cấp', 'Họ tên', 'Tư cách', 'Người dùng thẻ',
+  'Số xe', 'Xe đăng ký mới', 'Thay đổi thông tin xe', 'Ngừng gửi xe', 'Hủy thẻ',
   'Phí dự kiến', 'Hình thức thanh toán', 'Tình trạng thanh toán', 'Phí thực thu', 'Báo đã chuyển khoản', 'Ảnh biên lai',
   'Phản hồi cho cư dân', 'Ghi chú nội bộ', 'Người xử lý', 'Cập nhật lúc', 'Ảnh',
   'Tóm tắt', 'Chi tiết (JSON)'];
@@ -416,7 +416,8 @@ function guiPhieu(d) {
     const tach = tachCot(ct);
     Object.keys(tach).forEach(k => dong[k] = COT_TACH.indexOf(k) >= 0 ? txt(tach[k]) : tach[k]);
     dong['Tình trạng thanh toán'] = tinhTrangTT(dong);
-    dong['Tên chủ nhà'] = txt(tenChuTuKho(toa, can));   // tự lấy tên chủ nhà từ thẻ cũ của căn (nội bộ)
+    dong['Tên chủ nhà'] = txt(tenChuTuKho(toa, can));
+    dong['Mã căn'] = txt(maCan(toa, can));   // tự lấy tên chủ nhà từ thẻ cũ của căn (nội bộ)
     const sp = sheet(SH.PHIEU);
     sp.appendRow(COT_PHIEU.map(k => dong[k]));
     try { sp.setRowHeightsForced(sp.getLastRow(), 1, 22); } catch (e) { /* chỉ là định dạng */ }
@@ -691,13 +692,14 @@ function chuyenCauTrucPhieu() {
     const tho = sp.getLastRow() > 1 ? sp.getRange(2, 1, sp.getLastRow() - 1, tieuDe.length).getValues() : [];
     const tz = Utilities.formatDate(new Date(), TZ, 'dd-MM-yyyy HH.mm');
     const bk = sp.copyTo(ss); bk.setName('Phiếu (bản cũ ' + tz + ')'); bk.hideSheet();
-    const CHU = ['Căn', 'Họ tên', 'Số điện thoại', 'Tư cách', 'Tóm tắt', 'Phản hồi cho cư dân', 'Ghi chú nội bộ', 'Người xử lý',
+    const CHU = ['Căn', 'Mã căn', 'Họ tên', 'Số điện thoại', 'Tư cách', 'Tóm tắt', 'Phản hồi cho cư dân', 'Ghi chú nội bộ', 'Người xử lý',
       'Chi tiết (JSON)', 'Tên chủ nhà', 'Thẻ đã cấp'].concat(COT_TACH);
     const dong = tho.filter(v => v[0]).map(v => {
       const r = {}; tieuDe.forEach((k, i) => r[k] = v[i]);
       let ct = {}; try { ct = JSON.parse(r['Chi tiết (JSON)'] || '{}'); } catch (e) { /* để trống */ }
       Object.assign(r, tachCot(ct));
       r['Tình trạng thanh toán'] = tinhTrangTT(r);
+      if (!String(r['Mã căn'] || '')) r['Mã căn'] = maCan(String(r['Tòa'] || '').trim().toUpperCase(), chuanCan(r['Căn']));
       return COT_PHIEU.map(k => { const x = r[k] == null ? '' : r[k]; return CHU.indexOf(k) >= 0 ? txt(x) : x; });
     });
     sp.getBandings().forEach(b => b.remove());
@@ -1061,6 +1063,8 @@ function tichTheoTrangThai(ma, tt) {
 function boSungPhieuTay(sp, dong, r) {
   const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
   if (!/^W[1-4]$/.test(toa) || !canHopLe(can)) return r;
+  const mc = maCan(toa, can);
+  if (String(r['Mã căn'] || '') !== mc) { sp.getRange(dong, COT_PHIEU.indexOf('Mã căn') + 1).setValue(txt(mc)); r['Mã căn'] = mc; }
   const dat = (cot, gt) => { if (String(r[cot] || '') !== '') return; sp.getRange(dong, COT_PHIEU.indexOf(cot) + 1).setValue(gt); r[cot] = gt; };
   const nhan = String(r['Mã phiếu'] || '').trim();
   if (nhan && !laMaPhieu(nhan)) {   // ghi chữ như "CSKH" vào cột Mã phiếu: chuyển sang Người xử lý, tạo mã riêng
@@ -1081,13 +1085,12 @@ function boSungPhieuTay(sp, dong, r) {
 
 /* ======================= ĐỊNH DẠNG TRANG TÍNH "PHIẾU" ======================= */
 const NHOM_PHIEU = [
-  { ten: 'PHIẾU', mau: '#1a5fad', cot: [['Mã phiếu', 180], ['Thời gian gửi', 118], ['Tòa', 48], ['Căn', 58]] },
-  { ten: 'CƯ DÂN', mau: '#14213d', cot: [['Họ tên', 150], ['Số điện thoại', 100], ['Tư cách', 120]] },
-  { ten: 'VIỆC', mau: '#c0392b', cot: [['Việc cần làm', 190], ['Trạng thái', 108]] },
-  { ten: 'LÀM THẺ', mau: '#1e7d4f', cot: [['Số thẻ', 56], ['Lý do làm thẻ', 120], ['Người dùng thẻ', 170],
-    ['Tên chủ nhà', 160], ['Thẻ đã cấp', 120]] },
-  { ten: 'GỬI XE THÁNG', mau: '#a8650a', cot: [['Số xe', 52], ['Xe đăng ký mới', 260]] },
-  { ten: 'GẮN / ĐỔI / NGỪNG / HỦY', mau: '#7b3fb0', cot: [['Gắn xe vào thẻ', 170], ['Thay đổi thông tin xe', 170], ['Ngừng gửi xe', 170], ['Hủy thẻ', 170]] },
+  { ten: 'PHIẾU', mau: '#1a5fad', cot: [['Mã phiếu', 180], ['Thời gian gửi', 118], ['Tòa', 48], ['Căn', 58], ['Mã căn', 80]] },
+  { ten: 'VIỆC – LÀM THẺ', mau: '#1e7d4f', cot: [['Việc cần làm', 190], ['Lý do làm thẻ', 120], ['Số thẻ', 56], ['Tên chủ nhà', 160], ['Gắn xe vào thẻ', 170]] },
+  { ten: 'LIÊN HỆ', mau: '#14213d', cot: [['Số điện thoại', 100]] },
+  { ten: 'TRẠNG THÁI', mau: '#c0392b', cot: [['Trạng thái', 108], ['Thẻ đã cấp', 120]] },
+  { ten: 'CƯ DÂN', mau: '#334155', cot: [['Họ tên', 150], ['Tư cách', 120], ['Người dùng thẻ', 170]] },
+  { ten: 'GỬI XE / ĐỔI / NGỪNG / HỦY', mau: '#a8650a', cot: [['Số xe', 52], ['Xe đăng ký mới', 260], ['Thay đổi thông tin xe', 170], ['Ngừng gửi xe', 170], ['Hủy thẻ', 170]] },
   { ten: 'THANH TOÁN', mau: '#0f766e', cot: [['Phí dự kiến', 92], ['Hình thức thanh toán', 130], ['Tình trạng thanh toán', 175],
     ['Phí thực thu', 92], ['Báo đã chuyển khoản', 118], ['Ảnh biên lai', 80]] },
   { ten: 'XỬ LÝ', mau: '#475569', cot: [['Phản hồi cho cư dân', 220], ['Ghi chú nội bộ', 180], ['Người xử lý', 100], ['Cập nhật lúc', 118], ['Ảnh', 80]] },
@@ -1107,7 +1110,7 @@ function lamDepPhieu() {
   sp.getRange(1, 1, 1, n).setFontColor('#ffffff').setFontWeight('bold').setWrap(true)
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sp.setRowHeight(1, 40);
-  sp.setFrozenRows(1); sp.setFrozenColumns(ci('Căn'));
+  sp.setFrozenRows(1); sp.setFrozenColumns(ci('Mã căn'));
   const than = sp.getRange(2, 1, soDong, n);
   than.setFontSize(10).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
   sp.getBandings().forEach(b => b.remove());
@@ -1116,9 +1119,9 @@ function lamDepPhieu() {
   sp.getRange(2, ci('Mã phiếu'), soDong, 1).setFontFamily('Roboto Mono').setFontWeight('bold').setFontColor('#14213d');
   ['Thời gian gửi', 'Cập nhật lúc', 'Báo đã chuyển khoản'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('dd/MM/yyyy HH:mm').setHorizontalAlignment('center'));
   ['Phí dự kiến', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('#,##0"đ"').setHorizontalAlignment('right'));
-  ['Tòa', 'Căn', 'Trạng thái', 'Số thẻ', 'Số xe', 'Hình thức thanh toán', 'Tình trạng thanh toán'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setHorizontalAlignment('center'));
+  ['Tòa', 'Căn', 'Mã căn', 'Trạng thái', 'Số thẻ', 'Số xe', 'Hình thức thanh toán', 'Tình trạng thanh toán'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setHorizontalAlignment('center'));
   ['Tòa', 'Trạng thái', 'Số thẻ', 'Số xe', 'Tình trạng thanh toán', 'Phí thực thu'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setFontWeight('bold'));
-  ['Căn', 'Số điện thoại'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('@'));
+  ['Căn', 'Mã căn', 'Số điện thoại'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('@'));
   ['Số thẻ', 'Số xe'].forEach(t => sp.getRange(2, ci(t), soDong, 1).setNumberFormat('0'));
   NHOM_PHIEU.forEach(g => { const k = ci(g.cot[0][0]); if (k > 1) sp.getRange(1, k, soDong + 1, 1)
     .setBorder(null, true, null, null, null, null, g.mau, SpreadsheetApp.BorderStyle.SOLID_MEDIUM); });
@@ -1131,6 +1134,8 @@ function lamDepPhieu() {
   theoChu('Trạng thái', MAU_TT);
   theoChu('Tình trạng thanh toán', MAU_THANH_TOAN);
   theoChu('Tòa', MAU_TOA);
+  Object.keys(MAU_TOA).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith(t + '.')
+    .setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges([o('Mã căn')]).build()));
   theoChu('Hình thức thanh toán', { 'Chuyển khoản': ['#dbe8f8', '#1a5fad'], 'Tiền mặt tại VP CSKH': ['#fdf3e1', '#a8650a'] });
   /* phiếu đã nhận thẻ / từ chối: cả dòng chữ xám, để phiếu còn tồn nổi lên */
   luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=OR($' + cTT + '2="Đã nhận thẻ",$' + cTT + '2="Từ chối")')
