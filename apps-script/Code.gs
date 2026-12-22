@@ -496,6 +496,27 @@ function cauTuDong(r) {
   return mau.replace('{the}', so.length ? ' (thẻ số ' + so.join(', ') + ')' : '');
 }
 
+/** Mỗi sáng (8 giờ): nhắc Telegram phiếu kẹt ở Đã chuyển BPKT và thẻ làm xong quá NGAY_CHO_NHAN ngày cư dân chưa nhận.
+ *  Không có gì cần nhắc thì không gửi. Số ngày đổi được ở sheet Cấu hình: "Nhắc: ngày kẹt BPKT", "Nhắc: ngày chờ nhận". */
+function nhacHangNgay() {
+  const c = cauHinh(), homNay = new Date(), ngay = d => Object.prototype.toString.call(d) === '[object Date]' ? Math.floor((homNay - d) / 864e5) : null;
+  const kepBPKT = Number(c['Nhắc: ngày kẹt BPKT']) || 1, choNhan = Number(c['Nhắc: ngày chờ nhận']) || 7;
+  const sp = sheet(SH.PHIEU), n = sp.getLastRow(), ket = [], cho = [];
+  if (n >= 2) sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
+    const r = docDong(v), tt = String(r['Trạng thái'] || ''), d = ngay(r['Cập nhật lúc']) ?? ngay(r['Thời gian gửi']);
+    const ten = r['Tòa'] + '-' + r['Căn'] + (r['Thẻ đã cấp'] ? ' · thẻ ' + r['Thẻ đã cấp'] : '');
+    if (tt === 'Đã chuyển BPKT' && d !== null && d >= kepBPKT) ket.push([d, ten]);
+    if ((tt === 'Đã hoàn thành' || tt === 'Đã báo nhận thẻ') && d !== null && d >= choNhan) cho.push([d, ten + (tt === 'Đã báo nhận thẻ' ? ' (đã báo)' : ' (chưa báo)')]);
+  });
+  if (!ket.length && !cho.length) return '';
+  const ds = a => a.sort((x, y) => y[0] - x[0]).slice(0, 25).map(x => '• ' + x[1] + ' – ' + x[0] + ' ngày').join('\n') + (a.length > 25 ? '\n… và ' + (a.length - 25) + ' phiếu khác' : '');
+  const tin = '⏰ Nhắc việc thẻ cư dân ' + Utilities.formatDate(homNay, TZ, 'dd/MM/yyyy') +
+    (ket.length ? '\n\n🔧 Đang chờ BP Kỹ thuật làm thẻ (' + ket.length + '):\n' + ds(ket) : '') +
+    (cho.length ? '\n\n🪪 Thẻ làm xong, quá ' + choNhan + ' ngày cư dân chưa nhận (' + cho.length + '):\n' + ds(cho) : '');
+  baoTelegram(tin);
+  return tin;
+}
+
 /** Cư dân báo đã chuyển khoản (kèm ảnh biên lai nếu có), để BQLTN đối soát. */
 function baoDaCK(ma, sdt4, anh) {
   const p = xacThucPhieu(ma, sdt4);
@@ -727,9 +748,10 @@ function doiTrangThaiCu() {
 /** Chạy một lần (hoặc chạy lại nếu lỡ xóa): cài trigger khi sửa Google Sheet. */
 function caiTriggerSua() {
   const ss = bangTinh();
-  ScriptApp.getProjectTriggers().filter(t => ['khiSuaSheet', 'khiDoiSheet'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['khiSuaSheet', 'khiDoiSheet', 'nhacHangNgay'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('khiSuaSheet').forSpreadsheet(ss.getId()).onEdit().create();
   ScriptApp.newTrigger('khiDoiSheet').forSpreadsheet(ss.getId()).onChange().create();   // xóa dòng Phiếu → trả thẻ về Kho
+  ScriptApp.newTrigger('nhacHangNgay').timeBased().everyDays(1).atHour(8).inTimezone(TZ).create();   // 8 giờ sáng: nhắc Telegram
   Logger.log('Đã cài trigger: sửa trang tính Phiếu sẽ tự đồng bộ.');
 }
 

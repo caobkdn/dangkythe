@@ -575,6 +575,20 @@ t('ô tích Đã báo nhận thẻ / Đã nhận thẻ ở Kho → trạng thái
   assert.deepStrictEqual(['Đã làm thẻ', 'Đã báo nhận thẻ', 'Đã nhận thẻ'].map(t => ks.rows[j][h.indexOf(t)]), [true, false, false]);
 });
 
+t('nhắc Telegram mỗi sáng: phiếu kẹt BPKT, thẻ xong quá 7 ngày chưa nhận', () => {
+  const e = moiKho();
+  const r1 = phieuThe(e, '1205', 1), r2 = phieuThe(e, '0201', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k);
+  const i1 = sp.rows.findIndex(x => x[0] === r1.data.ma), i2 = sp.rows.findIndex(x => x[0] === r2.data.ma);
+  sp.rows[i1][c('Trạng thái')] = 'Đã chuyển BPKT'; sp.rows[i1][c('Cập nhật lúc')] = new Date(Date.now() - 3 * 864e5);
+  sp.rows[i2][c('Trạng thái')] = 'Đã báo nhận thẻ'; sp.rows[i2][c('Cập nhật lúc')] = new Date(Date.now() - 9 * 864e5);
+  const tin = e.nhacHangNgay();
+  assert(/Đang chờ BP Kỹ thuật làm thẻ \(1\)/.test(tin) && /W1-1205/.test(tin) && /3 ngày/.test(tin), tin);
+  assert(/quá 7 ngày cư dân chưa nhận \(1\)/.test(tin) && /W1-0201/.test(tin) && /\(đã báo\)/.test(tin), tin);
+  sp.rows[i1][c('Trạng thái')] = 'Đã nhận thẻ'; sp.rows[i2][c('Trạng thái')] = 'Đã nhận thẻ';
+  assert.strictEqual(e.nhacHangNgay(), '', 'không có gì thì không gửi');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
