@@ -1125,6 +1125,8 @@ function lamDepPhieu() {
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sp.setRowHeight(1, 40);
   sp.setFrozenRows(1); sp.setFrozenColumns(ci('Mã căn'));
+  sp.getRange(2, 1, soDong, sp.getMaxColumns()).clearDataValidations();   // danh sách chọn chỉ ở cột Trạng thái
+  sp.getRange(2, ci('Trạng thái'), soDong, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(TRANG_THAI, true).build());
   const than = sp.getRange(2, 1, soDong, n);
   than.setFontSize(10).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#1f2937');
   sp.getBandings().forEach(b => b.remove());
