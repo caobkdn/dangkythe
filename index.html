@@ -835,7 +835,8 @@ function traCuu(){
         ${r.capNhat ? `<span>Cập nhật</span><b>${esc(r.capNhat)}</b>` : ''}
       </div>
       ${r.tt!=='Từ chối' ? khungTT(r, s4) : ''}
-      ${r.ph ? `<div class="reply"><b>Phản hồi của BQLTN:</b>\n${esc(r.ph)}</div>` : `<div class="hint" style="margin-top:8px">BQLTN chưa cập nhật phản hồi.</div>`}
+      ${r.phTuDong ? `<div class="reply"><b>Tình trạng:</b>\n${esc(r.phTuDong)}</div>` : ''}
+      ${r.ph ? `<div class="reply"><b>Phản hồi của BQLTN:</b>\n${esc(r.ph)}</div>` : (r.phTuDong ? '' : `<div class="hint" style="margin-top:8px">BQLTN chưa cập nhật phản hồi.</div>`)}
     </div>`;
   }).catch(e=>{ $('kq').innerHTML=''; loi('errTra', String(e && e.message || e) || 'Chưa tra cứu được, vui lòng thử lại.'); });
 }

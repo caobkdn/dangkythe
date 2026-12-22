@@ -61,14 +61,21 @@ const C_KHO_LUC = 'Cập nhật lúc';
 const C_KHO_MACAN = 'Mã căn';
 /** Cột ô tích "Đã làm thẻ" (sau cột Chưa nhận thẻ): kỹ thuật tích khi đã cài thẻ trên phần mềm.
  *  Đủ thẻ của một phiếu được tích → phiếu tự sang Đã hoàn thành. */
-const C_KHO_XONG = 'Đã làm thẻ';
+const C_KHO_XONG = 'Đã làm thẻ', C_KHO_BAO = 'Đã báo nhận thẻ', C_KHO_NHAN = 'Đã nhận thẻ';
+/** Ba cột ô tích theo thứ tự bước, mỗi bước tương ứng một trạng thái phiếu. */
+const O_TICH = [[C_KHO_XONG, 'Đã hoàn thành'], [C_KHO_BAO, 'Đã báo nhận thẻ'], [C_KHO_NHAN, 'Đã nhận thẻ']];
 function damBaoCotXong(s) {
   let td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
-  if (td.indexOf(C_KHO_XONG) >= 0) return td;
-  const sau = td.indexOf('Chưa nhận thẻ') + 1 || td.length;
-  s.insertColumnAfter(sau); s.getRange(1, sau + 1).setValue(C_KHO_XONG);
-  return s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
+  let sau = td.indexOf('Chưa nhận thẻ') + 1 || td.length;
+  O_TICH.forEach(([cot]) => {
+    const co = td.indexOf(cot) + 1;
+    if (co) { sau = co; return; }
+    s.insertColumnAfter(sau); s.getRange(1, sau + 1).setValue(cot); sau++;
+    td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
+  });
+  return td;
 }
+const daTich = x => x === true || String(x).toUpperCase() === 'TRUE';
 const maCan = (toa, can) => { const t = String(toa || '').trim().toUpperCase(), c = String(can || '').trim(); return t && c ? t + '.' + c : ''; };
 /** Thêm cột Mã căn sau cột Căn (nếu chưa có) và ghi lại toàn bộ. Trả về danh sách tiêu đề mới. */
 function damBaoMaCan(s) {
@@ -466,10 +473,27 @@ function traCuu(ma, sdt4) {
   return {
     timThay: true, ma: r['Mã phiếu'], tg: ngayGio(r['Thời gian gửi']), toa: r['Tòa'], can: r['Căn'],
     viec: r['Việc cần làm'], tomTat: r['Tóm tắt'], tt: r['Trạng thái'] || 'Mới',
-    ph: r['Phản hồi cho cư dân'], phi: r['Phí dự kiến'], phiThu: r['Phí thực thu'],
+    ph: r['Phản hồi cho cư dân'], phTuDong: cauTuDong(r), phi: r['Phí dự kiến'], phiThu: r['Phí thực thu'],
     capNhat: r['Cập nhật lúc'] ? ngayGio(r['Cập nhật lúc']) : '',
     httt: r['Hình thức thanh toán'] || '', baoCK: r['Báo đã chuyển khoản'] ? ngayGio(r['Báo đã chuyển khoản']) : ''
   };
+}
+
+/** Câu trả lời mẫu theo trạng thái, hiện cho cư dân khi tra cứu. Sửa câu trong sheet Cấu hình, khóa "Mẫu: <trạng thái>". */
+const MAU_TRA_LOI = {
+  'Mới': 'BQLTN đã nhận phiếu của anh/chị và sẽ xử lý trong giờ hành chính.',
+  'Đã tiếp nhận': 'BQLTN đã tiếp nhận phiếu và đang kiểm tra thông tin.',
+  'Đã chuyển BPKT': 'Phiếu đã được chuyển Bộ phận Kỹ thuật xử lý.',
+  'Đã hoàn thành': 'Bộ phận Kỹ thuật đã làm xong. CSKH sẽ báo khi anh/chị đến nhận được.',
+  'Đã báo nhận thẻ': 'Thẻ đã sẵn sàng{the}. Mời anh/chị đến Văn phòng CSKH nhận thẻ, vui lòng đọc mã phiếu khi nhận.',
+  'Đã nhận thẻ': 'Anh/chị đã nhận thẻ{the}. Cảm ơn anh/chị.',
+  'Từ chối': 'Phiếu chưa được duyệt. Vui lòng xem phản hồi của BQLTN hoặc liên hệ Văn phòng CSKH.'
+};
+function cauTuDong(r) {
+  const tt = String(r['Trạng thái'] || 'Mới'), c = cauHinh();
+  const mau = String(c['Mẫu: ' + tt] || MAU_TRA_LOI[tt] || '');
+  const so = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
+  return mau.replace('{the}', so.length ? ' (thẻ số ' + so.join(', ') + ')' : '');
 }
 
 /** Cư dân báo đã chuyển khoản (kèm ảnh biên lai nếu có), để BQLTN đối soát. */
@@ -759,7 +783,7 @@ function traMotThe(k, i, ma) {
   const goc = /lấy từ danh sách (W\d)/.exec(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') === 0).join(' '));
   if (goc) k.dat(i, 'Tòa', goc[1]);
   ['Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu'].forEach(c => k.dat(i, c, ''));
-  if (k.o(i, C_KHO_XONG) === true) k.dat(i, C_KHO_XONG, false);
+  O_TICH.forEach(([cot]) => { if (daTich(k.o(i, cot))) k.dat(i, cot, false); });
   k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') !== 0).join('\n')));
   k.dat(i, 'Tình trạng', 'Trống');
 }
@@ -946,7 +970,7 @@ function xuLySuaKho(e) {
   const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
   const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
   if (r0 > r1 || (c0 === c1 && (c0 === cLuc || c0 === cNgay))) return;
-  const cXong = c(C_KHO_XONG), doiXong = cXong && cXong >= c0 && cXong <= c1;
+  const doiXong = O_TICH.some(([cot]) => { const k = c(cot); return k && k >= c0 && k <= c1; });
   const v = s.getRange(r0, 1, r1 - r0 + 1, td.length).getValues(), luc = new Date();
   const cMa = c(C_KHO_MACAN);
   v.forEach((x, j) => {
@@ -961,27 +985,45 @@ function xuLySuaKho(e) {
   }
 }
 
-/** Đủ thẻ của phiếu đã tích "Đã làm thẻ" → phiếu Đã chuyển BPKT sang Đã hoàn thành; bỏ tích → quay về Đã chuyển BPKT. */
+/** Ô tích ở Kho thẻ → trạng thái phiếu. Mỗi thẻ đạt bước cao nhất đã tích (tích bước sau tính luôn bước trước);
+ *  phiếu đạt bước thấp nhất trong các thẻ của phiếu. Chỉ đổi phiếu đang ở Đã chuyển BPKT trở đi. */
 function xongTheoKho(ma, nguoi) {
   const p = timPhieu(ma);
   if (!p) return '';
   const k = khoThe(), ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Mã phiếu')).trim() === ma);
   if (!ds.length) return '';
-  const du = ds.every(i => k.o(i, C_KHO_XONG) === true || String(k.o(i, C_KHO_XONG)).toUpperCase() === 'TRUE');
+  const buoc = i => { let b = 0; O_TICH.forEach(([cot], j) => { if (daTich(k.o(i, cot))) b = j + 1; }); return b; };
+  const thap = Math.min.apply(null, ds.map(buoc));
+  const BUOC_TT = ['Đã chuyển BPKT'].concat(O_TICH.map(o => o[1]));
   const tt = String(p.r['Trạng thái'] || '');
-  let moi = '';
-  if (du && tt === 'Đã chuyển BPKT') moi = 'Đã hoàn thành';
-  else if (!du && tt === 'Đã hoàn thành') moi = 'Đã chuyển BPKT';
-  if (!moi) return '';
+  if (BUOC_TT.indexOf(tt) < 0) return '';
+  const moi = BUOC_TT[thap];
+  if (moi === tt) return '';
   const sp = sheet(SH.PHIEU), c = t => COT_PHIEU.indexOf(t) + 1, luc = new Date();
   sp.getRange(p.dong, c('Trạng thái')).setValue(moi);
   sp.getRange(p.dong, c('Cập nhật lúc')).setValue(luc);
   dongBoXe(ma, moi);
   tinhLaiDong(p.dong);
+  ds.forEach(i => { const x = String(k.o(i, 'Chưa nhận thẻ') || '').toLowerCase();
+    if (moi === 'Đã nhận thẻ' && x === 'x') k.dat(i, 'Chưa nhận thẻ', '');
+    if (moi !== 'Đã nhận thẻ' && tt === 'Đã nhận thẻ' && !x) k.dat(i, 'Chưa nhận thẻ', 'x'); });
   const so = ds.map(i => String(k.o(i, 'Số thẻ'))).join(', ');
-  sheet(SH.NK).appendRow([luc, ma, txt(nguoi), txt('Trạng thái: ' + tt + ' → ' + moi + ' (tích Đã làm thẻ ở Kho thẻ: ' + so + ')')]);
-  if (moi === 'Đã hoàn thành') baoTelegram('✅ Làm xong thẻ ' + p.r['Tòa'] + '-' + p.r['Căn'] + ': ' + so + ' · phiếu ' + ma + '\nCSKH báo cư dân đến nhận thẻ.');
+  sheet(SH.NK).appendRow([luc, ma, txt(nguoi), txt('Trạng thái: ' + tt + ' → ' + moi + ' (tích ô ở Kho thẻ: ' + so + ')')]);
+  if (moi === 'Đã hoàn thành' && BUOC_TT.indexOf(tt) < BUOC_TT.indexOf(moi))
+    baoTelegram('✅ Làm xong thẻ ' + p.r['Tòa'] + '-' + p.r['Căn'] + ': ' + so + ' · phiếu ' + ma + '\nCSKH báo cư dân đến nhận thẻ.');
   return moi;
+}
+
+/** Đổi trạng thái phiếu (trên Phiếu hoặc trang quản lý) → tích sẵn các ô tương ứng ở Kho thẻ cho các thẻ của phiếu. */
+function tichTheoTrangThai(ma, tt) {
+  if (!ma || !bangTinh().getSheetByName(SH.KHO)) return;
+  const BUOC_TT = ['Đã chuyển BPKT'].concat(O_TICH.map(o => o[1])), b = BUOC_TT.indexOf(tt);
+  if (b < 0) return;
+  const k = khoThe();
+  k.v.forEach((x, i) => {
+    if (String(k.o(i, 'Mã phiếu')).trim() !== ma) return;
+    O_TICH.forEach(([cot], j) => { const nen = j < b; if (daTich(k.o(i, cot)) !== nen) k.dat(i, cot, nen); });
+  });
 }
 
 /** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
@@ -1099,9 +1141,9 @@ function khoThe() {
   let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, n + 1).setValue(C_KHO_LUC); n++; td.push(C_KHO_LUC); }
   if (td.indexOf(C_KHO_MACAN) < 0) { td = damBaoMaCan(s); n = td.length; }
-  if (td.indexOf(C_KHO_XONG) < 0) { td = damBaoCotXong(s); n = td.length; }
+  if (O_TICH.some(([cot]) => td.indexOf(cot) < 0)) { td = damBaoCotXong(s); n = td.length; }
   const ci = {};
-  COT_KHO.concat(C_KHO_LUC, C_KHO_MACAN, C_KHO_XONG).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
+  COT_KHO.concat(C_KHO_LUC, C_KHO_MACAN, O_TICH.map(o => o[0])).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
   const v = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, n).getValues() : [];
   const o = (i, k) => v[i][ci[k]];
   const daGhiLuc = {};
@@ -1277,6 +1319,7 @@ function theoTrangThai(dong, nguoi) {
     let kq = {};
     if (TT_CAP_THE.indexOf(tt) >= 0) kq = capThe(dong, nguoi);
     if (tt === 'Đã nhận thẻ') nhanThe(r['Mã phiếu']);
+    tichTheoTrangThai(String(r['Mã phiếu'] || ''), tt);
     if (kq.canhBao) sheet(SH.NK).appendRow([new Date(), r['Mã phiếu'], txt(nguoi || 'Hệ thống'), txt(kq.canhBao)]);
     return kq;
   } catch (e) {
@@ -1335,7 +1378,7 @@ function lamDepKho() {
     if (c('Tòa')) Object.keys(MAU_TOA).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied('=UPPER(TRIM($' + chuCotT(c('Tòa')) + '2))="' + t + '"').setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges(rToa).build()));
     if (c(C_KHO_MACAN)) s.getRange(2, c(C_KHO_MACAN), n, 1).setNumberFormat('@').setFontWeight('bold');
-    if (c(C_KHO_XONG)) s.getRange(2, c(C_KHO_XONG), n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setHorizontalAlignment('center');
+    O_TICH.forEach(([cot]) => { if (c(cot)) s.getRange(2, c(cot), n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setHorizontalAlignment('center'); });
     if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng (ô Tòa, Mã căn, Tình trạng giữ màu riêng) */
       const chuCot = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
       luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')

@@ -555,6 +555,26 @@ t('tích Đã làm thẻ ở Kho: đủ thẻ của phiếu → Đã hoàn thàn
   assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã chuyển BPKT');
 });
 
+t('ô tích Đã báo nhận thẻ / Đã nhận thẻ ở Kho → trạng thái phiếu; tra cứu có câu mẫu', () => {
+  const e = moiKho(), ks = e._sheets['Kho thẻ'];
+  ks.rows[0] = ks.rows[0].slice();
+  const r = phieuThe(e, '1205', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const h = ks.rows[0], so = Number(sp.rows[i][c('Thẻ đã cấp')]), j = ks.rows.findIndex(x => x[1] === so);
+  assert.deepStrictEqual(['Đã làm thẻ', 'Đã báo nhận thẻ', 'Đã nhận thẻ'].map(t => h.indexOf(t) - h.indexOf('Chưa nhận thẻ')), [1, 2, 3]);
+  ks.rows[j][h.indexOf('Đã báo nhận thẻ')] = true; e.khiSuaSheet(suKien('Kho thẻ', j + 1, h.indexOf('Đã báo nhận thẻ') + 1, false));
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã báo nhận thẻ', 'tích bước sau tính luôn bước trước');
+  const tc = post(e, 'traCuu', [r.data.ma, '3444']).data;
+  assert(/Thẻ đã sẵn sàng \(thẻ số 10596\)/.test(tc.phTuDong), tc.phTuDong);
+  ks.rows[j][h.indexOf('Đã nhận thẻ')] = true; e.khiSuaSheet(suKien('Kho thẻ', j + 1, h.indexOf('Đã nhận thẻ') + 1, false));
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã nhận thẻ');
+  assert.strictEqual(ks.rows[j][h.indexOf('Chưa nhận thẻ')], '', 'bỏ dấu x');
+  // đổi trạng thái trên Phiếu → ô tích Kho theo
+  sp.rows[i][c('Trạng thái')] = 'Đã hoàn thành'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Đã nhận thẻ'));
+  assert.deepStrictEqual(['Đã làm thẻ', 'Đã báo nhận thẻ', 'Đã nhận thẻ'].map(t => ks.rows[j][h.indexOf(t)]), [true, false, false]);
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
