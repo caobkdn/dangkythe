@@ -877,6 +877,22 @@ function ganXeKho(r, nguoi) {
   return xong;
 }
 
+/** Chạy tay: chép bù cột Gắn xe vào thẻ của các phiếu gửi từ ngày tuNgay (yyyy-MM-dd) đến denNgay sang Kho thẻ. */
+function ganXeKhoTheoNgay(tuNgay, denNgay) {
+  const sp = sheet(SH.PHIEU), n = sp.getLastRow(), kq = [];
+  if (n < 2) return kq;
+  sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
+    const r = docDong(v), t = r['Thời gian gửi'];
+    const ngay = t instanceof Date ? Utilities.formatDate(t, TZ, 'yyyy-MM-dd') : '';
+    if (!ngay || ngay < tuNgay || ngay > denNgay || !String(r['Gắn xe vào thẻ'] || '').trim()) return;
+    const xong = ganXeKho(r, 'Chép bù ' + tuNgay + '→' + denNgay);
+    kq.push(r['Tòa'] + '-' + r['Căn'] + ' · ' + ngay + ' · thẻ ' + (xong.join(', ') || '(không tìm thấy số thẻ / đã khớp)') + ' · ' + String(r['Gắn xe vào thẻ']).replace(/\n/g, ' | '));
+  });
+  Logger.log('Phiếu có Gắn xe vào thẻ: ' + kq.length); kq.forEach(x => Logger.log(x));
+  return kq;
+}
+function ganXeKho_21_22_12() { return ganXeKhoTheoNgay('2026-12-21', '2026-12-22'); }
+
 /** Sửa tay trên Kho thẻ (ví dụ cấp tay thẻ W3): ghi Cập nhật lúc; thẻ chuyển sang Đã cấp mà chưa có Ngày cấp thì ghi hôm nay. */
 function xuLySuaKho(e) {
   const s = bangTinh().getSheetByName(SH.KHO), nc = s.getLastColumn();
