@@ -25,6 +25,7 @@ class Sheet {
     c.setName = n => { delete ss._reg[c.name]; c.name = n; ss._reg[n] = c; return c; }; c.hideSheet = () => { c.hidden = true; return c; };
     ss._reg[c.name] = c; return boc(c); }
   getMaxColumns() { return 40; }
+  insertColumnAfter(c) { this.rows.forEach(r => { while (r.length < c) r.push(''); r.splice(c, 0, ''); }); return this; }
   clear() { this.rows = []; return this; }
   getBandings() { return []; }
   getFilter() { return null; }

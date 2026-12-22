@@ -522,6 +522,21 @@ t('Gắn xe vào thẻ chỉ ghi biển số: dùng thẻ đã cấp của phi�
   assert.strictEqual(khoTheo(e, Number(the))['Biển số xe'], '75H1- 367.34');
 });
 
+t('Kho thẻ: cột Mã căn (W1.1205) ngay sau Căn, tự cập nhật', () => {
+  const e = moiKho(), ks = e._sheets['Kho thẻ'];
+  ks.rows[0] = ks.rows[0].slice();
+  e.lamDepKho();
+  const h = ks.rows[0];
+  assert.strictEqual(h[h.indexOf('Căn') + 1], 'Mã căn');
+  const r = ks.rows.find(x => x[1] === 10001);
+  assert.strictEqual(r[h.indexOf('Mã căn')], 'W1.1205');
+  const r2 = phieuThe(e, '0201', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r2.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const so = Number(sp.rows[i][c('Thẻ đã cấp')]);
+  assert.strictEqual(ks.rows.find(x => x[1] === so)[h.indexOf('Mã căn')], 'W1.0201');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

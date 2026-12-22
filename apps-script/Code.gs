@@ -57,6 +57,25 @@ const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà
   'Biển số xe', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu', 'Ghi chú', 'Tên cũ (gốc)', 'Căn cũ (gốc)'];
 /** Cột thêm sau, tự tạo ở cuối Kho thẻ nếu chưa có. */
 const C_KHO_LUC = 'Cập nhật lúc';
+/** Cột "Mã căn" (W1.0312) ngay sau cột Căn, để tìm nhanh. Tự tạo và tự cập nhật. */
+const C_KHO_MACAN = 'Mã căn';
+const maCan = (toa, can) => { const t = String(toa || '').trim().toUpperCase(), c = String(can || '').trim(); return t && c ? t + '.' + c : ''; };
+/** Thêm cột Mã căn sau cột Căn (nếu chưa có) và ghi lại toàn bộ. Trả về danh sách tiêu đề mới. */
+function damBaoMaCan(s) {
+  let td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
+  const cCan = td.indexOf('Căn') + 1;
+  if (!cCan) return td;
+  let cMa = td.indexOf(C_KHO_MACAN) + 1;
+  if (!cMa) { s.insertColumnAfter(cCan); cMa = cCan + 1; s.getRange(1, cMa).setValue(C_KHO_MACAN);
+    td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho); }
+  const n = s.getLastRow() - 1;
+  if (n > 0) {
+    const cToa = td.indexOf('Tòa') + 1, v = s.getRange(2, 1, n, td.length).getValues();
+    const moi = v.map(x => [maCan(x[cToa - 1], x[cCan - 1])]);
+    if (moi.some((m, i) => String(v[i][cMa - 1] || '') !== m[0])) s.getRange(2, cMa, n, 1).setNumberFormat('@').setValues(moi);
+  }
+  return td;
+}
 /** Tên cột Kho thẻ chỉ tính dòng đầu: "Mã thẻ 10 số\n(W3)" vẫn là cột "Mã thẻ 10 số" (BQL ghi chú thêm dưới tiêu đề). */
 function tenCotKho(x) { return String(x).split('\n')[0].replace(/\s+/g, ' ').trim(); }
 const TT_KHO = ['Trống', 'Đã cấp', 'Cần xem', 'Không dùng'];
@@ -917,8 +936,10 @@ function xuLySuaKho(e) {
   const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
   if (r0 > r1 || (c0 === c1 && (c0 === cLuc || c0 === cNgay))) return;
   const v = s.getRange(r0, 1, r1 - r0 + 1, td.length).getValues(), luc = new Date();
+  const cMa = c(C_KHO_MACAN);
   v.forEach((x, j) => {
     s.getRange(r0 + j, cLuc).setValue(luc);
+    if (cMa) { const m = maCan(x[c('Tòa') - 1], x[c('Căn') - 1]); if (String(x[cMa - 1] || '') !== m) s.getRange(r0 + j, cMa).setValue(txt(m)); }
     if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(luc);
   });
 }
@@ -1037,13 +1058,15 @@ function khoThe() {
   if (!s) throw new Error('Chưa có trang tính "Kho thẻ": nhập file Kho-the-W1-W4.xlsx vào Sheet trước.');
   let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, n + 1).setValue(C_KHO_LUC); n++; td.push(C_KHO_LUC); }
+  if (td.indexOf(C_KHO_MACAN) < 0) { td = damBaoMaCan(s); n = td.length; }
   const ci = {};
-  COT_KHO.concat(C_KHO_LUC).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
+  COT_KHO.concat(C_KHO_LUC, C_KHO_MACAN).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
   const v = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, n).getValues() : [];
   const o = (i, k) => v[i][ci[k]];
   const daGhiLuc = {};
   const dat = (i, k, x) => {
     s.getRange(i + 2, ci[k] + 1).setValue(x); v[i][ci[k]] = String(x).replace(/^'/, '');
+    if (k === 'Căn' || k === 'Tòa') { const m = maCan(v[i][ci['Tòa']], v[i][ci['Căn']]); s.getRange(i + 2, ci[C_KHO_MACAN] + 1).setValue(txt(m)); v[i][ci[C_KHO_MACAN]] = m; }
     if (!daGhiLuc[i]) { daGhiLuc[i] = 1; const luc = new Date(); s.getRange(i + 2, ci[C_KHO_LUC] + 1).setValue(luc); v[i][ci[C_KHO_LUC]] = luc; }
   };
   return { s: s, v: v, o: o, dat: dat };
@@ -1252,6 +1275,7 @@ function lamDepKho() {
   if (!s || s.getLastRow() < 1) return;
   const td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, td.length + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
+  const tdM = damBaoMaCan(s); td.length = 0; tdM.forEach(x => td.push(x));
   const c = t => td.indexOf(t) + 1, n = Math.max(s.getMaxRows() - 1, 1);
   s.getRange(1, 1, 1, td.length).setBackground('#1e7d4f').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   s.setFrozenRows(1); s.setFrozenColumns(Math.max(c('Số thẻ'), 1));
@@ -1264,6 +1288,12 @@ function lamDepKho() {
     const mau = { 'Trống': ['#e3f4ea', '#1e7d4f'], 'Đã cấp': ['#dbe8f8', '#1a5fad'], 'Cần xem': ['#fbeae8', '#c0392b'], 'Không dùng': ['#eeeeee', '#666666'] };
     const luat = Object.keys(mau).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
       .setBackground(mau[k][0]).setFontColor(mau[k][1]).setRanges([o]).build());
+    /* Tòa và Mã căn: mỗi tòa một màu, giống sheet Phiếu */
+    const rToa = [c('Tòa'), c(C_KHO_MACAN)].filter(Boolean).map(k => s.getRange(2, k, n, 1));
+    const chuCotT = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
+    if (c('Tòa')) Object.keys(MAU_TOA).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule()
+      .whenFormulaSatisfied('=UPPER(TRIM($' + chuCotT(c('Tòa')) + '2))="' + t + '"').setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges(rToa).build()));
+    if (c(C_KHO_MACAN)) s.getRange(2, c(C_KHO_MACAN), n, 1).setNumberFormat('@').setFontWeight('bold');
     if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng */
       const chuCot = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
       luat.unshift(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')
