@@ -537,6 +537,24 @@ t('Kho thẻ: cột Mã căn (W1.1205) ngay sau Căn, tự cập nhật', () => 
   assert.strictEqual(ks.rows.find(x => x[1] === so)[h.indexOf('Mã căn')], 'W1.0201');
 });
 
+t('tích Đã làm thẻ ở Kho: đủ thẻ của phiếu → Đã hoàn thành, bỏ tích → Đã chuyển BPKT', () => {
+  const e = moiKho(), ks = e._sheets['Kho thẻ'];
+  ks.rows[0] = ks.rows[0].slice();
+  const r = phieuThe(e, '1205', 2);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const h = ks.rows[0], cx = h.indexOf('Đã làm thẻ');
+  assert(cx > 0 && h[cx - 1] === 'Chưa nhận thẻ', 'cột sau Chưa nhận thẻ');
+  const [a1, a2] = sp.rows[i][c('Thẻ đã cấp')].split(', ').map(Number);
+  const j1 = ks.rows.findIndex(x => x[1] === a1), j2 = ks.rows.findIndex(x => x[1] === a2);
+  ks.rows[j1][cx] = true; e.khiSuaSheet(suKien('Kho thẻ', j1 + 1, cx + 1, false));
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã chuyển BPKT', 'mới 1/2 thẻ');
+  ks.rows[j2][cx] = true; e.khiSuaSheet(suKien('Kho thẻ', j2 + 1, cx + 1, false));
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã hoàn thành');
+  ks.rows[j2][cx] = false; e.khiSuaSheet(suKien('Kho thẻ', j2 + 1, cx + 1, true));
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã chuyển BPKT');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

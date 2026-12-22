@@ -59,6 +59,16 @@ const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà
 const C_KHO_LUC = 'Cập nhật lúc';
 /** Cột "Mã căn" (W1.0312) ngay sau cột Căn, để tìm nhanh. Tự tạo và tự cập nhật. */
 const C_KHO_MACAN = 'Mã căn';
+/** Cột ô tích "Đã làm thẻ" (sau cột Chưa nhận thẻ): kỹ thuật tích khi đã cài thẻ trên phần mềm.
+ *  Đủ thẻ của một phiếu được tích → phiếu tự sang Đã hoàn thành. */
+const C_KHO_XONG = 'Đã làm thẻ';
+function damBaoCotXong(s) {
+  let td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
+  if (td.indexOf(C_KHO_XONG) >= 0) return td;
+  const sau = td.indexOf('Chưa nhận thẻ') + 1 || td.length;
+  s.insertColumnAfter(sau); s.getRange(1, sau + 1).setValue(C_KHO_XONG);
+  return s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
+}
 const maCan = (toa, can) => { const t = String(toa || '').trim().toUpperCase(), c = String(can || '').trim(); return t && c ? t + '.' + c : ''; };
 /** Thêm cột Mã căn sau cột Căn (nếu chưa có) và ghi lại toàn bộ. Trả về danh sách tiêu đề mới. */
 function damBaoMaCan(s) {
@@ -749,6 +759,7 @@ function traMotThe(k, i, ma) {
   const goc = /lấy từ danh sách (W\d)/.exec(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') === 0).join(' '));
   if (goc) k.dat(i, 'Tòa', goc[1]);
   ['Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu'].forEach(c => k.dat(i, c, ''));
+  if (k.o(i, C_KHO_XONG) === true) k.dat(i, C_KHO_XONG, false);
   k.dat(i, 'Ghi chú', txt(String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[' + ma + ']') !== 0).join('\n')));
   k.dat(i, 'Tình trạng', 'Trống');
 }
@@ -935,6 +946,7 @@ function xuLySuaKho(e) {
   const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
   const c0 = e.range.getColumn(), c1 = c0 + e.range.getNumColumns() - 1;
   if (r0 > r1 || (c0 === c1 && (c0 === cLuc || c0 === cNgay))) return;
+  const cXong = c(C_KHO_XONG), doiXong = cXong && cXong >= c0 && cXong <= c1;
   const v = s.getRange(r0, 1, r1 - r0 + 1, td.length).getValues(), luc = new Date();
   const cMa = c(C_KHO_MACAN);
   v.forEach((x, j) => {
@@ -942,6 +954,34 @@ function xuLySuaKho(e) {
     if (cMa) { const m = maCan(x[c('Tòa') - 1], x[c('Căn') - 1]); if (String(x[cMa - 1] || '') !== m) s.getRange(r0 + j, cMa).setValue(txt(m)); }
     if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(luc);
   });
+  if (doiXong) {
+    const ma = v.map(x => String(x[c('Mã phiếu') - 1] || '').trim()).filter((m, i, a) => m && a.indexOf(m) === i);
+    const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Kho thẻ';
+    ma.forEach(m => xongTheoKho(m, nguoi));
+  }
+}
+
+/** Đủ thẻ của phiếu đã tích "Đã làm thẻ" → phiếu Đã chuyển BPKT sang Đã hoàn thành; bỏ tích → quay về Đã chuyển BPKT. */
+function xongTheoKho(ma, nguoi) {
+  const p = timPhieu(ma);
+  if (!p) return '';
+  const k = khoThe(), ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Mã phiếu')).trim() === ma);
+  if (!ds.length) return '';
+  const du = ds.every(i => k.o(i, C_KHO_XONG) === true || String(k.o(i, C_KHO_XONG)).toUpperCase() === 'TRUE');
+  const tt = String(p.r['Trạng thái'] || '');
+  let moi = '';
+  if (du && tt === 'Đã chuyển BPKT') moi = 'Đã hoàn thành';
+  else if (!du && tt === 'Đã hoàn thành') moi = 'Đã chuyển BPKT';
+  if (!moi) return '';
+  const sp = sheet(SH.PHIEU), c = t => COT_PHIEU.indexOf(t) + 1, luc = new Date();
+  sp.getRange(p.dong, c('Trạng thái')).setValue(moi);
+  sp.getRange(p.dong, c('Cập nhật lúc')).setValue(luc);
+  dongBoXe(ma, moi);
+  tinhLaiDong(p.dong);
+  const so = ds.map(i => String(k.o(i, 'Số thẻ'))).join(', ');
+  sheet(SH.NK).appendRow([luc, ma, txt(nguoi), txt('Trạng thái: ' + tt + ' → ' + moi + ' (tích Đã làm thẻ ở Kho thẻ: ' + so + ')')]);
+  if (moi === 'Đã hoàn thành') baoTelegram('✅ Làm xong thẻ ' + p.r['Tòa'] + '-' + p.r['Căn'] + ': ' + so + ' · phiếu ' + ma + '\nCSKH báo cư dân đến nhận thẻ.');
+  return moi;
 }
 
 /** Phiếu BQL nhập tay trên Sheet (cư dân không dùng được app): tự thêm mã phiếu, ngày, trạng thái, việc, Tên chủ nhà
@@ -1059,8 +1099,9 @@ function khoThe() {
   let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, n + 1).setValue(C_KHO_LUC); n++; td.push(C_KHO_LUC); }
   if (td.indexOf(C_KHO_MACAN) < 0) { td = damBaoMaCan(s); n = td.length; }
+  if (td.indexOf(C_KHO_XONG) < 0) { td = damBaoCotXong(s); n = td.length; }
   const ci = {};
-  COT_KHO.concat(C_KHO_LUC, C_KHO_MACAN).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
+  COT_KHO.concat(C_KHO_LUC, C_KHO_MACAN, C_KHO_XONG).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
   const v = s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, n).getValues() : [];
   const o = (i, k) => v[i][ci[k]];
   const daGhiLuc = {};
@@ -1275,7 +1316,7 @@ function lamDepKho() {
   if (!s || s.getLastRow() < 1) return;
   const td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, td.length + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
-  const tdM = damBaoMaCan(s); td.length = 0; tdM.forEach(x => td.push(x));
+  damBaoMaCan(s); const tdM = damBaoCotXong(s); td.length = 0; tdM.forEach(x => td.push(x));
   const c = t => td.indexOf(t) + 1, n = Math.max(s.getMaxRows() - 1, 1);
   s.getRange(1, 1, 1, td.length).setBackground('#1e7d4f').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   s.setFrozenRows(1); s.setFrozenColumns(Math.max(c('Số thẻ'), 1));
@@ -1294,6 +1335,7 @@ function lamDepKho() {
     if (c('Tòa')) Object.keys(MAU_TOA).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule()
       .whenFormulaSatisfied('=UPPER(TRIM($' + chuCotT(c('Tòa')) + '2))="' + t + '"').setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges(rToa).build()));
     if (c(C_KHO_MACAN)) s.getRange(2, c(C_KHO_MACAN), n, 1).setNumberFormat('@').setFontWeight('bold');
+    if (c(C_KHO_XONG)) s.getRange(2, c(C_KHO_XONG), n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setHorizontalAlignment('center');
     if (c('Chưa nhận thẻ')) {   /* thẻ vừa cấp, chưa giao: cả dòng nền vàng (ô Tòa, Mã căn, Tình trạng giữ màu riêng) */
       const chuCot = x => { let t = ''; while (x > 0) { const m = (x - 1) % 26; t = String.fromCharCode(65 + m) + t; x = Math.floor((x - 1) / 26); } return t; };
       luat.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=LOWER($' + chuCot(c('Chưa nhận thẻ')) + '2)="x"')

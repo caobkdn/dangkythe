@@ -79,7 +79,7 @@ function makeEnv() {
   const pad = n => ('0' + n).slice(-2);
   const env = {
     SpreadsheetApp: { getActive: () => ss, openById: () => ss,
-      newDataValidation: () => ({ requireValueInList() { return this; }, build() { return {}; } }),
+      newDataValidation: () => ({ requireValueInList() { return this; }, requireCheckbox() { return this; }, build() { return {}; } }),
       newConditionalFormatRule: chuoi,
       newRichTextValue: () => { const o = { t: '', links: [] }; return boc(Object.assign(o, { setText(x) { o.t = x; return o; },
         setLinkUrl(a, b, u) { o.links.push(u); return o; }, build() { return { text: o.t, links: o.links }; } })); },
