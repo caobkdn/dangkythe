@@ -57,6 +57,8 @@ const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà
   'Biển số xe', 'Chưa nhận thẻ', 'Ngày cấp', 'Mã phiếu', 'Ghi chú', 'Tên cũ (gốc)', 'Căn cũ (gốc)'];
 /** Cột thêm sau, tự tạo ở cuối Kho thẻ nếu chưa có. */
 const C_KHO_LUC = 'Cập nhật lúc';
+/** Tên cột Kho thẻ chỉ tính dòng đầu: "Mã thẻ 10 số\n(W3)" vẫn là cột "Mã thẻ 10 số" (BQL ghi chú thêm dưới tiêu đề). */
+function tenCotKho(x) { return String(x).split('\n')[0].replace(/\s+/g, ' ').trim(); }
 const TT_KHO = ['Trống', 'Đã cấp', 'Cần xem', 'Không dùng'];
 /** Từ các trạng thái này trở đi, phiếu làm thẻ được tự cấp thẻ trống (nếu chưa cấp). */
 const TT_CAP_THE = ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
@@ -800,7 +802,7 @@ function capNhatToanBo() {
   }
   let dKho = 0;
   if (bangTinh().getSheetByName(SH.KHO)) {   // Kho thẻ: thẻ đã cấp chưa có Cập nhật lúc → lấy Ngày cấp
-    const k = khoThe(), ks = k.s, cot = ks.getRange(1, 1, 1, ks.getLastColumn()).getValues()[0].map(x => String(x).trim());
+    const k = khoThe(), ks = k.s, cot = ks.getRange(1, 1, 1, ks.getLastColumn()).getValues()[0].map(tenCotKho);
     const cL = cot.indexOf(C_KHO_LUC), cN = cot.indexOf('Ngày cấp');
     if (k.v.length) {
       const o = k.v.map(x => [x[cL] || (x[cN] instanceof Date ? x[cN] : '')]);
@@ -896,7 +898,7 @@ function ganXeKho_21_22_12() { return ganXeKhoTheoNgay('2026-12-21', '2026-12-22
 /** Sửa tay trên Kho thẻ (ví dụ cấp tay thẻ W3): ghi Cập nhật lúc; thẻ chuyển sang Đã cấp mà chưa có Ngày cấp thì ghi hôm nay. */
 function xuLySuaKho(e) {
   const s = bangTinh().getSheetByName(SH.KHO), nc = s.getLastColumn();
-  let td = s.getRange(1, 1, 1, nc).getValues()[0].map(x => String(x).trim());
+  let td = s.getRange(1, 1, 1, nc).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, nc + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
   const c = t => td.indexOf(t) + 1, cLuc = c(C_KHO_LUC), cNgay = c('Ngày cấp');
   const r0 = Math.max(e.range.getRow(), 2), r1 = e.range.getRow() + e.range.getNumRows() - 1;
@@ -1021,7 +1023,7 @@ function lamDepXe() {
 function khoThe() {
   const s = bangTinh().getSheetByName(SH.KHO);
   if (!s) throw new Error('Chưa có trang tính "Kho thẻ": nhập file Kho-the-W1-W4.xlsx vào Sheet trước.');
-  let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(x => String(x).trim());
+  let n = s.getLastColumn(), td = s.getRange(1, 1, 1, n).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, n + 1).setValue(C_KHO_LUC); n++; td.push(C_KHO_LUC); }
   const ci = {};
   COT_KHO.concat(C_KHO_LUC).forEach(k => { const i = td.indexOf(k); if (i < 0) throw new Error('Kho thẻ thiếu cột "' + k + '".'); ci[k] = i; });
@@ -1236,7 +1238,7 @@ function nhapKhoTheLanDau() { nhapKhoThe('1skrtRAxl4E5fNG5gz6ODojAzyCCSulUyqMrM2
 function lamDepKho() {
   const s = bangTinh().getSheetByName(SH.KHO);
   if (!s || s.getLastRow() < 1) return;
-  const td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(x => String(x).trim());
+  const td = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(tenCotKho);
   if (td.indexOf(C_KHO_LUC) < 0) { s.getRange(1, td.length + 1).setValue(C_KHO_LUC); td.push(C_KHO_LUC); }
   const c = t => td.indexOf(t) + 1, n = Math.max(s.getMaxRows() - 1, 1);
   s.getRange(1, 1, 1, td.length).setBackground('#1e7d4f').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);

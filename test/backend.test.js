@@ -501,6 +501,16 @@ t('nhập cột Gắn xe vào thẻ trên Phiếu → Kho thẻ cột Biển s�
   assert(/\[xe /.test(khoTheo(e, 10001)['Ghi chú']));
 });
 
+t('tiêu đề Kho thẻ có ghi chú dòng 2 (Mã thẻ 10 số\\n(W3)) vẫn chạy', () => {
+  const e = moiKho(), ks = e._sheets['Kho thẻ']; ks.rows[0] = ks.rows[0].slice(); const j = ks.rows[0].indexOf('Mã thẻ 10 số');
+  ks.rows[0][j] = 'Mã thẻ 10 số\n(W3)';
+  assert(post(e, 'theCuaCan', ['W1', '1205']).data.length > 0);
+  const r = phieuThe(e, '1205', 1);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  assert.strictEqual(sp.rows[i][c('Thẻ đã cấp')], '10596');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
