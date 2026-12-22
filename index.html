@@ -189,6 +189,12 @@
       <label class="l">Lý do</label>
       <div class="seg" id="ltLyDo"></div>
       <div class="warnbox hide" id="ltMat"><div><b>Mất thẻ:</b> gọi ngay BQLTN để khóa thẻ cũ, tránh bị dùng trái phép.</div><a class="telLink" href="#">📞 Gọi</a></div>
+      <div id="ltCuTheBox" class="hide">
+      <label class="l" for="ltCuThe">Thẻ cũ cần thay</label>
+      <div id="ltCuChon" class="hide"></div>
+      <input type="text" id="ltCuThe" maxlength="120" placeholder="Số in trên thẻ, ví dụ 10596" autocapitalize="characters" list="dsThe">
+      <div class="hint" id="ltCuHint">Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.</div>
+      </div>
       <label class="l">Số thẻ cần làm</label>
       <div class="stepper"><button type="button" onclick="soThe(-1)">−</button><span id="ltSo">1</span><button type="button" onclick="soThe(1)">+</button></div>
       <label class="l">Người dùng thẻ <span class="opt">(không bắt buộc)</span></label>
@@ -219,7 +225,9 @@
     <div class="card hide" id="cHUY_THE">
       <h2>Hủy thẻ cư dân</h2>
       <label class="l" for="htThe">Mã số thẻ cần hủy</label>
-      <input type="text" id="htThe" maxlength="120" placeholder="Ví dụ W1.0048; nhiều thẻ cách nhau dấu phẩy" autocapitalize="characters">
+      <div id="htChon" class="hide"></div>
+      <input type="text" id="htThe" maxlength="120" placeholder="Số in trên thẻ, ví dụ 10596" autocapitalize="characters" list="dsThe">
+      <div class="hint" id="htHint">Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.</div>
       <label class="l" for="htLyDo">Lý do</label>
       <select id="htLyDo"></select>
       <input type="text" id="htKhac" class="hide" maxlength="120" placeholder="Ghi rõ lý do" style="margin-top:8px">
@@ -244,8 +252,12 @@
       <h2>Thay đổi thông tin xe</h2>
       <label class="l" for="dxBien">Biển số xe đang gửi tháng</label>
       <input type="text" id="dxBien" maxlength="40" placeholder="Ví dụ 75A-123.45" autocapitalize="characters">
+      <label class="l" for="dxThe">Thẻ đang gắn xe <span class="opt">(nếu biết)</span></label>
+      <div id="dxChon" class="hide"></div>
+      <input type="text" id="dxThe" maxlength="120" placeholder="Số in trên thẻ, ví dụ 10596" autocapitalize="characters" list="dsThe">
+      <div class="hint" id="dxHint">Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.</div>
       <label class="l" for="dxNd">Cần thay đổi gì?</label>
-      <textarea id="dxNd" maxlength="500" placeholder="Ví dụ: đổi sang xe mới biển 75A-999.99; đổi thẻ gắn từ W1.0048 sang W1.0050…"></textarea>
+      <textarea id="dxNd" maxlength="500" placeholder="Ví dụ: đổi sang xe mới biển 75A-999.99; đổi thẻ gắn từ 10001 sang 10292…"></textarea>
     </div>
 
     <!-- Ngừng gửi xe -->
@@ -254,7 +266,9 @@
       <label class="l" for="nxBien">Biển số các xe ngừng gửi</label>
       <textarea id="nxBien" maxlength="400" placeholder="Mỗi dòng một xe, ví dụ 75A-123.45. Xe đạp ghi “Xe đạp” kèm màu."></textarea>
       <label class="l" for="nxThe">Mã thẻ đang gắn xe <span class="opt">(nếu biết)</span></label>
-      <input type="text" id="nxThe" maxlength="120" autocapitalize="characters">
+      <div id="nxChon" class="hide"></div>
+      <input type="text" id="nxThe" maxlength="120" placeholder="Số in trên thẻ, ví dụ 10596" autocapitalize="characters" list="dsThe">
+      <div class="hint" id="nxHint">Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.</div>
       <label class="l" for="nxNgay">Ngày ngừng gửi</label>
       <input type="date" id="nxNgay">
       <div class="st" id="stNgung"></div>
@@ -386,7 +400,7 @@ function init(){
   $('viecGrid').innerHTML = THU_TU.map(k=>`<button type="button" data-k="${k}"><b>${MO_TA[k][0]} ${esc(B.viec[k])}</b><small>${esc(MO_TA[k][1])}</small></button>`).join('');
   $('viecGrid').querySelectorAll('button').forEach(b=>b.onclick=()=>chonViec(b.dataset.k));
 
-  segs('ltLyDo', B.lyDoThe, t=>{ S.lyDo=t; $('ltMat').classList.toggle('hide', t!=='Thay thẻ bị mất'); tinhPhi(); });
+  segs('ltLyDo', B.lyDoThe, t=>{ S.lyDo=t; $('ltMat').classList.toggle('hide', t!=='Thay thẻ bị mất'); $('ltCuTheBox').classList.toggle('hide', !/^Thay/.test(t)); tinhPhi(); });
   veNguoi(); tinhPhi();
   $('ltGanCu').onchange = ()=>$('ltCuBox').classList.toggle('hide', !$('ltGanCu').checked);
 
@@ -435,21 +449,26 @@ function napThe(){
     goiApi('theCuaCan', [S.toa, c]).then(ds=>{ if (S.theKey === key) { S.the = ds || []; veThe(); } }).catch(()=>{ S.the = []; veThe(); });
   }, 500);
 }
+const O_THE = [['gxThe','gx','Tích chọn thẻ cần gắn xe (chọn được nhiều thẻ):'], ['ltCuThe','ltCu','Tích chọn thẻ cũ cần thay:'],
+  ['htThe','ht','Tích chọn thẻ cần hủy (chọn được nhiều thẻ):'], ['dxThe','dx','Tích chọn thẻ đang gắn xe:'], ['nxThe','nx','Tích chọn thẻ đang gắn xe ngừng gửi:']];
 function veThe(){
-  const ds = S.the || [], box = $('gxChon');
+  const ds = S.the || [];
   if (!$('dsThe')) document.body.insertAdjacentHTML('beforeend', '<datalist id="dsThe"></datalist>');
   $('dsThe').innerHTML = ds.map(t=>`<option value="${esc(t.so)}">`).join('');
-  if (!ds.length) { box.classList.add('hide'); box.innerHTML = '';
-    $('gxHint').textContent = S.theKey ? 'Chưa thấy thẻ nào của căn này trong danh sách. Vui lòng ghi số in trên thẻ.' : 'Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.'; return; }
-  const chon = ($('gxThe').value.match(/\d{5,6}/g) || []);
-  box.innerHTML = '<div class="hint" style="margin:0 0 4px">Tích chọn thẻ cần gắn xe (chọn được nhiều thẻ):</div>' +
-    ds.map(t=>`<label class="ck" style="margin-top:6px"><input type="checkbox" class="gxCk" value="${esc(t.so)}" ${chon.indexOf(t.so)>=0?'checked':''}><span>Thẻ số <b>${esc(t.so)}</b>${t.chuaNhan?' <span class="opt">(đang làm, chưa nhận)</span>':''}</span></label>`).join('');
-  box.classList.remove('hide');
-  box.querySelectorAll('.gxCk').forEach(cb=>cb.onchange=()=>{
-    const cu = ($('gxThe').value.split(/[,;\s]+/).filter(x=>x && !ds.some(t=>t.so===x)));
-    $('gxThe').value = Array.from(box.querySelectorAll('.gxCk:checked')).map(x=>x.value).concat(cu).join(', ');
+  O_THE.forEach(([o, p, tieuDe])=>{
+    const box = $(p+'Chon'), o_ = $(o), hint = $(p+'Hint');
+    if (!ds.length) { box.classList.add('hide'); box.innerHTML = '';
+      hint.textContent = S.theKey ? 'Chưa thấy thẻ nào của căn này trong danh sách. Vui lòng ghi số in trên thẻ.' : 'Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có. Nhiều thẻ: ghi các số cách nhau bằng dấu phẩy.'; return; }
+    const chon = (o_.value.match(/\d{5,6}/g) || []);
+    box.innerHTML = '<div class="hint" style="margin:0 0 4px">' + tieuDe + '</div>' +
+      ds.map(t=>`<label class="ck" style="margin-top:6px"><input type="checkbox" class="ckThe" value="${esc(t.so)}" ${chon.indexOf(t.so)>=0?'checked':''}><span>Thẻ số <b>${esc(t.so)}</b>${t.chuaNhan?' <span class="opt">(đang làm, chưa nhận)</span>':''}</span></label>`).join('');
+    box.classList.remove('hide');
+    box.querySelectorAll('.ckThe').forEach(cb=>cb.onchange=()=>{
+      const cu = o_.value.split(/[,;\s]+/).filter(x=>x && !ds.some(t=>t.so===x));
+      o_.value = Array.from(box.querySelectorAll('.ckThe:checked')).map(x=>x.value).concat(cu).join(', ');
+    });
+    hint.textContent = 'Thẻ không có trong danh sách thì ghi thêm số thẻ vào ô trên, cách nhau bằng dấu phẩy.';
   });
-  $('gxHint').textContent = 'Thẻ không có trong danh sách thì ghi thêm số thẻ vào ô trên, cách nhau bằng dấu phẩy.';
 }
 function kiemCan(){
   napThe();
@@ -638,12 +657,12 @@ function gui(){
   const d = {
     toa:S.toa, can:canDung(), ten:ten, sdt:sdt, tuCach:S.tc, tuCachKhac:$('tcKhac').value.trim(),
     viec:S.viec.slice(), camKet:cam, anh:S.anh, thanhToan:S.httt || '',
-    lamThe: v('LAM_THE') ? { lyDo:S.lyDo, soThe:S.so, nguoiDung:Array.from(document.querySelectorAll('#ltNguoi input')).map(x=>x.value.trim()),
+    lamThe: v('LAM_THE') ? { lyDo:S.lyDo, theCu:$('ltCuThe').value, soThe:S.so, nguoiDung:Array.from(document.querySelectorAll('#ltNguoi input')).map(x=>x.value.trim()),
       ganXeCu:$('ltGanCu').checked, xeCu:dong('ltCu') } : null,
     ganXe: v('GAN_XE') ? { maThe:$('gxThe').value, bien:dong('gxBien'), ghiChu:$('gxGc').value } : null,
     huyThe: v('HUY_THE') ? { maThe:$('htThe').value, lyDo:$('htLyDo').value, lyDoKhac:$('htKhac').value, ngay:$('htNgay').value, coXe:S.htXe } : null,
     guiXe: v('GUI_XE') ? S.xe : null,
-    doiXe: v('DOI_XE') ? { bien:$('dxBien').value, noiDung:$('dxNd').value } : null,
+    doiXe: v('DOI_XE') ? { bien:$('dxBien').value, maThe:$('dxThe').value, noiDung:$('dxNd').value } : null,
     ngungXe: v('NGUNG_XE') ? { bien:dong('nxBien'), maThe:$('nxThe').value, ngay:$('nxNgay').value, ghiChu:$('nxGc').value } : null
   };
   S.sending = true; $('btnGui').disabled = true; $('btnGui').textContent = 'Đang gửi…';
@@ -660,11 +679,11 @@ function gui(){
 }
 function moi(){
   S.xong = false; S.httt = ''; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.remove('on-sel')); S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[];
-  ['ltCu','gxThe','gxBien','gxGc','htThe','htKhac','htNgay','dxBien','dxNd','nxBien','nxThe','nxNgay','nxGc'].forEach(id=>$(id).value='');
+  ['ltCu','ltCuThe','dxThe','gxThe','gxBien','gxGc','htThe','htKhac','htNgay','dxBien','dxNd','nxBien','nxThe','nxNgay','nxGc'].forEach(id=>$(id).value='');
   $('htLyDo').value=''; $('htKhac').classList.add('hide'); $('ltGanCu').checked=false; $('ltCuBox').classList.add('hide');
   document.querySelectorAll('.cam').forEach(c=>c.checked=false);
   document.querySelectorAll('#ltLyDo button,#htXe button').forEach(b=>b.classList.remove('on-sel'));
-  $('ltMat').classList.add('hide'); $('ltSo').textContent='1'; $('ltNguoi').innerHTML=''; veNguoi(); tinhPhi(); st('stNgung');
+  $('ltMat').classList.add('hide'); $('ltCuTheBox').classList.add('hide'); $('ltSo').textContent='1'; $('ltNguoi').innerHTML=''; veNguoi(); tinhPhi(); st('stNgung');
   veAnh(); veViec(); loi('errGui',''); show('viewGui'); window.scrollTo(0,0);
 }
 /* ---------------- chuyển khoản phí ----------------

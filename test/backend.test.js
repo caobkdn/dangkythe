@@ -431,6 +431,19 @@ t('gắn xe vào thẻ cũ: hiện thẻ của căn (chỉ số thẻ), sheet Xe
   assert(/10001: 04511945/.test(v[c('Mã thẻ')]), v[c('Mã thẻ')]);
 });
 
+t('thay thẻ, đổi xe: ghi số thẻ cũ cư dân chọn', () => {
+  const e = moiKho();
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Lê Văn Thay', sdt: '0905333555', tuCach: 'Chủ sở hữu',
+    camKet: [true, true, true], viec: ['LAM_THE', 'DOI_XE'], lamThe: { lyDo: 'Thay thẻ bị hỏng', theCu: '10300', soThe: 1, nguoiDung: [] },
+    doiXe: { bien: '75A-222.22', maThe: '10001', noiDung: 'đổi sang xe mới' }, thanhToan: 'Tiền mặt tại VP CSKH' }]);
+  assert(r.ok, r.error);
+  const sp = e._sheets['Phiếu'], hd = sp.rows[0], v = sp.rows.slice(-1)[0];
+  assert.strictEqual(v[hd.indexOf('Lý do làm thẻ')], 'Thay thẻ bị hỏng – thẻ cũ: 10300');
+  assert(/thẻ 10001/.test(v[hd.indexOf('Thay đổi thông tin xe')]));
+  const sx = e._sheets['Xe'], hx = sx.rows[0], x = sx.rows.slice(-1)[0];
+  assert.strictEqual(x[hx.indexOf('Tên trên thẻ')], '10001: Trần Văn A');
+});
+
 t('chuẩn hóa căn: 212A → 0212A, 12A12B, W030912 → 0912', () => {
   assert.strictEqual(env.chuanCan('W1212A'), '0212A'); assert.strictEqual(env.chuanCan('12A12B'), '12A12B');
   assert.strictEqual(env.chuanCan('W030912'), '0912'); assert.strictEqual(env.chuanCan('102'), '0102'); assert.strictEqual(env.chuanCan('12A03'), '12A03');

@@ -273,8 +273,9 @@ function guiPhieu(d) {
     if (x.ganXeCu && !bienCu.length) loi('Làm thẻ: vui lòng ghi biển số xe đã gửi tháng cần gắn vào thẻ mới.');
     const phiLam = so * phiThe;   // đồng giá mọi thẻ
     phi += phiLam;
-    ct.LAM_THE = { lyDo: lyDo, soThe: so, nguoiDung: nguoi, xeCu: x.ganXeCu ? bienCu : [] };
-    tt.push('Làm ' + so + ' thẻ (' + lyDo.toLowerCase() + ')' + (phiLam ? ' – ' + tien(phiLam) : '') + (x.ganXeCu ? ', gắn xe cũ: ' + bienCu.join(', ') : ''));
+    const theCu = /^Thay/.test(lyDo) ? chu(x.theCu, 120) : '';
+    ct.LAM_THE = { lyDo: lyDo, soThe: so, nguoiDung: nguoi, xeCu: x.ganXeCu ? bienCu : [], theCu: theCu };
+    tt.push('Làm ' + so + ' thẻ (' + lyDo.toLowerCase() + (theCu ? ', thẻ cũ ' + theCu : '') + ')' + (phiLam ? ' – ' + tien(phiLam) : '') + (x.ganXeCu ? ', gắn xe cũ: ' + bienCu.join(', ') : ''));
     if (x.ganXeCu) bienCu.forEach(b => xe.push(['Gắn vào thẻ mới', '', b, 'Thẻ mới', '', '']));
   }
 
@@ -323,9 +324,10 @@ function guiPhieu(d) {
     const bien = chu(x.bien, 40).toUpperCase() || loi('Thay đổi thông tin xe: vui lòng ghi biển số đang gửi.');
     const nd = chu(x.noiDung, 500);
     if (nd.length < 5) loi('Thay đổi thông tin xe: vui lòng ghi rõ nội dung cần thay đổi.');
-    ct.DOI_XE = { bien: bien, noiDung: nd };
-    tt.push('Đổi thông tin xe ' + bien + ': ' + nd);
-    xe.push(['Thay đổi thông tin', '', bien, '', '', nd]);
+    const theDx = chu(x.maThe, 120);
+    ct.DOI_XE = { bien: bien, noiDung: nd, maThe: theDx };
+    tt.push('Đổi thông tin xe ' + bien + (theDx ? ' (thẻ ' + theDx + ')' : '') + ': ' + nd);
+    xe.push(['Thay đổi thông tin', '', bien, theDx, '', nd]);
   }
 
   if (viec.indexOf('NGUNG_XE') >= 0) {
@@ -568,13 +570,13 @@ function tachCot(ct) {
   const lt = ct.LAM_THE, gx = ct.GUI_XE || [], gn = ct.GAN_XE, dx = ct.DOI_XE, nx = ct.NGUNG_XE, ht = ct.HUY_THE;
   return {
     'Số thẻ': lt ? lt.soThe : '',
-    'Lý do làm thẻ': lt ? lt.lyDo : '',
+    'Lý do làm thẻ': lt ? lt.lyDo + (lt.theCu ? ' – thẻ cũ: ' + lt.theCu : '') : '',
     'Người dùng thẻ': lt ? (lt.nguoiDung || []).map((n, i) => 'Thẻ ' + (i + 1) + ': ' + (n || '–')).join('\n') +
       ((lt.xeCu || []).length ? '\nGắn xe cũ: ' + lt.xeCu.join(', ') : '') : '',
     'Số xe': gx.length || '',
     'Xe đăng ký mới': gx.map((x, i) => (i + 1) + '. ' + x.loai + ' · ' + x.bien + ' · thẻ ' + x.the + (x.ghiChu ? ' (' + x.ghiChu + ')' : '')).join('\n'),
     'Gắn xe vào thẻ': gn ? 'Thẻ ' + gn.maThe + ': ' + (gn.bien || []).join(', ') + (gn.ghiChu ? '\n' + gn.ghiChu : '') : '',
-    'Thay đổi thông tin xe': dx ? dx.bien + ': ' + dx.noiDung : '',
+    'Thay đổi thông tin xe': dx ? dx.bien + (dx.maThe ? ' · thẻ ' + dx.maThe : '') + ': ' + dx.noiDung : '',
     'Ngừng gửi xe': nx ? (nx.bien || []).join(', ') + ' · từ ' + nx.ngay + (nx.maThe ? ' · thẻ ' + nx.maThe : '') : '',
     'Hủy thẻ': ht ? 'Thẻ ' + ht.maThe + ' · từ ' + ht.ngay + ' · ' + ht.lyDo + (ht.coXe === 'Có' ? ' (đang gắn xe)' : '') : ''
   };
