@@ -85,7 +85,7 @@ function makeEnv() {
       BandingTheme: { LIGHT_GREY: 'LIGHT_GREY' }, WrapStrategy: { CLIP: 'CLIP' }, BorderStyle: { SOLID: 1, SOLID_MEDIUM: 2 }, ProtectionType: { SHEET: 'SHEET' } },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1),
       newTrigger: fn => ({ forSpreadsheet: id => ({ onEdit: () => ({ create: () => { const t = { fn, id, getHandlerFunction: () => fn }; triggers.push(t); return t; } }) }) }) },
-    CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {

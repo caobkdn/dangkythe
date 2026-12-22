@@ -414,6 +414,23 @@ t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có n
   const b = khoTheo(e, 30702); assert.deepStrictEqual([b['Tòa'], b['Tình trạng'], b['Ghi chú']], ['W3', 'Trống', '']);
 });
 
+t('gắn xe vào thẻ cũ: hiện thẻ của căn (chỉ số thẻ), sheet Xe có Họ tên, Tên trên thẻ, Mã thẻ', () => {
+  const e = moiKho(), k = e._sheets['Kho thẻ'];
+  k.rows[1][KHO.indexOf('Mã thẻ 8 số')] = '04511945';
+  const ds = post(e, 'theCuaCan', ['W1', '1205']).data;
+  assert.deepStrictEqual(ds.map(t => t.so), ['10001', '10300']);
+  assert(!/Trần Văn A|04511945/.test(JSON.stringify(ds)), 'không lộ tên, mã thẻ');
+  assert.deepStrictEqual(post(e, 'theCuaCan', ['W1', '9999']).data, []);
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Lê Văn Gắn', sdt: '0905333444', tuCach: 'Người thuê',
+    camKet: [true, true, true], viec: ['GAN_XE'], ganXe: { maThe: '10001, 10300', bien: ['75A-111.11'] } }]);
+  assert(r.ok, r.error);
+  const sx = e._sheets['Xe'], hd = sx.rows[0], v = sx.rows.slice(-1)[0], c = n => hd.indexOf(n);
+  assert.strictEqual(hd[10], 'Trạng thái'); assert.strictEqual(v[c('Trạng thái')], 'Mới');
+  assert.strictEqual(v[c('Họ tên')], 'Lê Văn Gắn');
+  assert.strictEqual(v[c('Tên trên thẻ')], '10001: Trần Văn A\n10300: Trần Văn A 1');
+  assert(/10001: 04511945/.test(v[c('Mã thẻ')]), v[c('Mã thẻ')]);
+});
+
 t('chuẩn hóa căn: 212A → 0212A, 12A12B, W030912 → 0912', () => {
   assert.strictEqual(env.chuanCan('W1212A'), '0212A'); assert.strictEqual(env.chuanCan('12A12B'), '12A12B');
   assert.strictEqual(env.chuanCan('W030912'), '0912'); assert.strictEqual(env.chuanCan('102'), '0102'); assert.strictEqual(env.chuanCan('12A03'), '12A03');

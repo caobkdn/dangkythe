@@ -49,7 +49,8 @@ const COT_PHIEU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Họ tê
   'Tóm tắt', 'Chi tiết (JSON)'];
 const HTTT = ['Chuyển khoản', 'Tiền mặt tại VP CSKH'];
 const COT_XE = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Việc', 'Loại xe', 'Biển số', 'Thẻ gắn',
-  'Ngày áp dụng', 'Ghi chú', 'Trạng thái'];
+  'Ngày áp dụng', 'Ghi chú', 'Trạng thái', 'Họ tên', 'Tên trên thẻ', 'Mã thẻ'];
+const C_TT_XE = COT_XE.indexOf('Trạng thái') + 1;
 const COT_NK = ['Thời gian', 'Mã phiếu', 'Người xử lý', 'Nội dung'];
 /** Kho thẻ: mỗi thẻ vật lý một dòng, gộp W1–W4. Hệ thống đọc theo tên cột. */
 const COT_KHO = ['Tòa', 'Số thẻ', 'Tình trạng', 'Căn', 'Tên chủ nhà', 'Thẻ thứ', 'Tên trên danh sách', 'Mã thẻ 8 số', 'Mã thẻ 10 số',
@@ -87,7 +88,7 @@ const MAX_ANH = 4;
 
 /* ======================= CỔNG VÀO ======================= */
 
-const CONG_KHAI = { boot: boot, guiPhieu: guiPhieu, traCuu: traCuu, baoDaCK: baoDaCK,
+const CONG_KHAI = { boot: boot, guiPhieu: guiPhieu, traCuu: traCuu, baoDaCK: baoDaCK, theCuaCan: theCuaCan,
   qlDangNhap: qlDangNhap, qlDanhSach: qlDanhSach, qlCapNhat: qlCapNhat, qlCapThe: qlCapThe };
 
 function doPost(e) {
@@ -379,7 +380,8 @@ function guiPhieu(d) {
     if (xe.length) {
       const sx = sheet(SH.XE);
       sx.getRange(sx.getLastRow() + 1, 1, xe.length, COT_XE.length).setValues(
-        xe.map(r => [ma, bay, toa, txt(can), r[0], r[1], txt(r[2]), txt(r[3]), r[4], txt(r[5]), 'Mới']));
+        xe.map(r => { const t = theTheoSo(toa, can, r[3]);
+          return [ma, bay, toa, txt(can), r[0], r[1], txt(r[2]), txt(r[3]), r[4], txt(r[5]), 'Mới', txt(ten), txt(t.ten), txt(t.ma)]; }));
     }
   } finally {
     lock.releaseLock();
@@ -641,7 +643,7 @@ function doiTrangThaiCu() {
   lock.waitLock(30000);
   let dem = 0;
   try {
-    [[SH.PHIEU, COT_PHIEU.indexOf('Trạng thái') + 1], [SH.XE, COT_XE.length]].forEach(x => {
+    [[SH.PHIEU, COT_PHIEU.indexOf('Trạng thái') + 1], [SH.XE, C_TT_XE]].forEach(x => {
       const s = sheet(x[0]);
       if (s.getLastRow() < 2) return;
       const o = s.getRange(2, x[1], s.getLastRow() - 1, 1), v = o.getValues();
@@ -676,7 +678,7 @@ function dongBoXe(ma, tt) {
   const sx = sheet(SH.XE);
   if (sx.getLastRow() < 2) return;
   const mas = sx.getRange(2, 1, sx.getLastRow() - 1, 1).getValues();
-  mas.forEach((m, i) => { if (String(m[0]) === String(ma)) sx.getRange(i + 2, COT_XE.length).setValue(tt); });
+  mas.forEach((m, i) => { if (String(m[0]) === String(ma)) sx.getRange(i + 2, C_TT_XE).setValue(tt); });
 }
 
 function khiSuaSheet(e) {
@@ -773,7 +775,7 @@ function lamDepPhieu() {
 function lamDepXe() {
   const sx = bangTinh().getSheetByName(SH.XE);
   if (!sx) return;
-  const rong = [190, 118, 46, 62, 150, 210, 110, 140, 100, 200, 100];
+  const rong = [190, 118, 46, 62, 150, 210, 110, 140, 100, 200, 100, 150, 170, 170];
   rong.forEach((w, i) => sx.setColumnWidth(i + 1, w));
   sx.getRange(1, 1, 1, COT_XE.length).setBackground('#a8650a').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
   sx.setFrozenRows(1);
@@ -785,7 +787,7 @@ function lamDepXe() {
   Object.keys(viec).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
     .setBackground(viec[k][0]).setFontColor(viec[k][1]).setRanges([sx.getRange(2, 5, n, 1)]).build()));
   Object.keys(MAU_TT).forEach(k => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
-    .setBackground(MAU_TT[k][0]).setFontColor(MAU_TT[k][1]).setRanges([sx.getRange(2, 11, n, 1)]).build()));
+    .setBackground(MAU_TT[k][0]).setFontColor(MAU_TT[k][1]).setRanges([sx.getRange(2, C_TT_XE, n, 1)]).build()));
   sx.setConditionalFormatRules(luat);
 }
 
@@ -818,6 +820,45 @@ function tenChuTuKho(toa, can) {
       .sort((a, b) => so(a) - so(b));
     return ds.length ? chu(k.o(ds[0], 'Tên chủ nhà'), 60) : '';
   } catch (e) { return ''; }
+}
+
+/** Thẻ đang có của một căn (Đã cấp trong Kho thẻ), để cư dân tích chọn khi gắn xe.
+ *  Chỉ trả số thẻ, không trả tên chủ nhà hay mã thẻ từ. */
+function theCuaCan(toa, can) {
+  toa = chu(toa, 5).toUpperCase(); can = chuanCan(can);
+  if (dsToa().indexOf(toa) < 0 || !canHopLe(can)) return [];
+  const cache = CacheService.getScriptCache(), kc = 'thecan_' + toa + '_' + can, c = cache.get(kc);
+  if (c) return JSON.parse(c);
+  let out = [];
+  try {
+    if (bangTinh().getSheetByName(SH.KHO)) {
+      const k = khoThe();
+      out = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Tòa')).trim().toUpperCase() === toa &&
+        String(k.o(i, 'Tình trạng')) === 'Đã cấp' && chuanCan(k.o(i, 'Căn')) === can)
+        .map(i => ({ so: String(k.o(i, 'Số thẻ')), thu: Number(k.o(i, 'Thẻ thứ')) || '', chuaNhan: String(k.o(i, 'Chưa nhận thẻ')).toLowerCase() === 'x' }))
+        .sort((a, b) => Number(a.so) - Number(b.so));
+    }
+  } catch (e) { out = []; }
+  cache.put(kc, JSON.stringify(out), 120);
+  return out;
+}
+
+/** Từ chuỗi "Thẻ gắn" (ví dụ "10001, 10292"), tìm trong Kho tên trên danh sách và mã thẻ của các số thẻ thuộc căn. */
+function theTheoSo(toa, can, chuoi) {
+  const so = (String(chuoi || '').match(/\d{5,6}/g) || []);
+  if (!so.length) return { ten: '', ma: '' };
+  try {
+    if (!bangTinh().getSheetByName(SH.KHO)) return { ten: '', ma: '' };
+    const k = khoThe(), ten = [], ma = [];
+    so.forEach(n => {
+      const i = k.v.findIndex((x, j) => String(k.o(j, 'Số thẻ')) === n && String(k.o(j, 'Tòa')).trim().toUpperCase() === toa);
+      if (i < 0) return;
+      const m = [k.o(i, 'Mã thẻ 8 số'), k.o(i, 'Mã thẻ 10 số')].map(x => String(x || '')).filter(Boolean).join(' / ');
+      ten.push(n + ': ' + (k.o(i, 'Tên trên danh sách') || '') + (chuanCan(k.o(i, 'Căn')) !== can ? ' (khác căn!)' : ''));
+      ma.push(n + ': ' + m);
+    });
+    return { ten: ten.join('\n'), ma: ma.join('\n') };
+  } catch (e) { return { ten: '', ma: '' }; }
 }
 
 /** Tên trên danh sách: thẻ thứ 1 ghi tên, thẻ thứ 2 ghi "Tên 1", thẻ thứ 3 ghi "Tên 2"… */
@@ -872,6 +913,7 @@ function capThe(dong, nguoi) {
       tg.push('• ' + soThe(i) + (maThe ? ' (mã ' + maThe + ')' : '') + ' – ' + tenDs);
     });
     const theCap = ds.join(', ');
+    try { CacheService.getScriptCache().remove('thecan_' + toa + '_' + can); } catch (e) { /* bỏ qua */ }
     sp.getRange(dong, COT_PHIEU.indexOf('Thẻ đã cấp') + 1).setValue(txt(theCap));
     if (!chu(r['Tên chủ nhà'], 60) && !tam) sp.getRange(dong, COT_PHIEU.indexOf('Tên chủ nhà') + 1).setValue(txt(ten));
     sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Tự cấp thẻ trống: ' + nk.join(', ') + (tam ? ' (tên tạm theo người đăng ký)' : ''))]);
