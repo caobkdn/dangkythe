@@ -488,6 +488,19 @@ t('Kho thẻ có cột Cập nhật lúc: tự ghi khi hệ thống cấp và kh
   assert(laNgay(ks.rows[j][cl])); assert(laNgay(ks.rows[j][kh.indexOf('Ngày cấp')]));
 });
 
+t('nhập cột Gắn xe vào thẻ trên Phiếu → Kho thẻ cột Biển số xe chép nguyên văn, nhiều xe một thẻ', () => {
+  const e = moiKho();
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Lê Văn Gắn', sdt: '0905333444', tuCach: 'Người thuê',
+    camKet: [true, true, true], viec: ['GAN_XE'], ganXe: { maThe: '10001', bien: ['75A-111.11'] } }]);
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  const nd = '10001: 75A-111.11, 75B1-222.22\n10300: 75A-333.33';
+  sp.rows[i][c('Gắn xe vào thẻ')] = nd;
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Gắn xe vào thẻ') + 1, ''));
+  assert.strictEqual(khoTheo(e, 10001)['Biển số xe'], nd);
+  assert.strictEqual(khoTheo(e, 10300)['Biển số xe'], nd);
+  assert(/\[xe /.test(khoTheo(e, 10001)['Ghi chú']));
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

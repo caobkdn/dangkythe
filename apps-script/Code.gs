@@ -740,8 +740,9 @@ function xuLySua(e) {
   if (r0 > r1) return;
   const trong = t => { const k = COT_PHIEU.indexOf(t) + 1; return k >= c0 && k <= c1; };
   const doiTT = trong('Trạng thái'), doiChu = trong('Tên chủ nhà');
+  const doiGan = trong('Gắn xe vào thẻ');
   const doiTay = ['Mã phiếu', 'Tòa', 'Căn', 'Họ tên', 'Tư cách', 'Số thẻ', 'Lý do làm thẻ'].some(trong);   // phiếu nhập tay trên Sheet
-  if (!doiTT && !doiChu && !doiTay && !trong('Thẻ đã cấp') && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
+  if (!doiTT && !doiChu && !doiTay && !doiGan && !trong('Thẻ đã cấp') && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
   const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
   const motO = e.range.getNumRows() === 1 && c0 === c1;
   const sp = sheet(SH.PHIEU), cLuc = COT_PHIEU.indexOf('Cập nhật lúc') + 1;
@@ -760,6 +761,7 @@ function xuLySua(e) {
     tinhLaiDong(dong);
     if (doiChu && String(r['Thẻ đã cấp'] || '')) doiTenTheoPhieu(r);
     if (doiTT || doiChu || doiTay) theoTrangThai(dong, nguoi);
+    if (doiGan) ganXeKho(r, nguoi);
   });
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
 }
@@ -849,6 +851,30 @@ function suaMaPhieuTay() {
   sua.forEach(d => theoTrangThai(d, 'Sửa mã phiếu nhập tay'));
   Logger.log('Đã sửa ' + sua.length + ' phiếu: dòng ' + sua.join(', '));
   sua.forEach(d => { const r = docDong(sp.getRange(d, 1, 1, COT_PHIEU.length).getValues()[0]); Logger.log('Dòng ' + d + ': ' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Mã phiếu'] + ' · thẻ ' + r['Thẻ đã cấp']); });
+}
+
+/** Cột "Gắn xe vào thẻ" của phiếu → cột Biển số xe của các thẻ có số trong ô đó (Kho thẻ), chép nguyên văn.
+ *  Nhiều xe trên một thẻ cũng được. Biển số cũ của thẻ (không do phiếu nào ghi) được giữ ở Ghi chú. */
+function ganXeKho(r, nguoi) {
+  const nd = String(r['Gắn xe vào thẻ'] || '').trim(), ma = String(r['Mã phiếu'] || '');
+  const so = (nd.match(/\d{5,6}/g) || []).filter((x, i, a) => a.indexOf(x) === i);
+  if (!so.length || !bangTinh().getSheetByName(SH.KHO)) return [];
+  const k = khoThe(), xong = [];
+  const toa = String(r['Tòa'] || '').trim().toUpperCase();
+  so.forEach(n => {
+    const ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Số thẻ')).replace(/\D/g, '') === n);
+    const i = ds.length > 1 ? (ds.filter(j => String(k.o(j, 'Tòa')).trim().toUpperCase() === toa)[0] ?? ds[0]) : ds[0];
+    if (i === undefined) return;
+    const cu = String(k.o(i, 'Biển số xe') || '').trim(), gc = String(k.o(i, 'Ghi chú') || '');
+    if (cu === nd) return;
+    if (cu && gc.indexOf('[xe ') < 0) k.dat(i, 'Ghi chú', txt([gc, 'Biển số cũ: ' + cu].filter(Boolean).join('\n')));
+    k.dat(i, 'Biển số xe', txt(nd));
+    const gc2 = String(k.o(i, 'Ghi chú') || '').split('\n').filter(l => l.indexOf('[xe ') !== 0).concat('[xe ' + ma + ']').join('\n');
+    k.dat(i, 'Ghi chú', txt(gc2.replace(/^\n+/, '')));
+    xong.push(n);
+  });
+  if (xong.length) sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Sửa trên Google Sheet'), txt('Gắn xe vào thẻ ' + xong.join(', ') + ' (Kho thẻ): ' + nd)]);
+  return xong;
 }
 
 /** Sửa tay trên Kho thẻ (ví dụ cấp tay thẻ W3): ghi Cập nhật lúc; thẻ chuyển sang Đã cấp mà chưa có Ngày cấp thì ghi hôm nay. */
