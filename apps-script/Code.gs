@@ -342,6 +342,7 @@ function guiPhieu(d) {
     const coXe = ['Có', 'Không', 'Không biết'].indexOf(x.coXe) >= 0 ? x.coXe : loi('Hủy thẻ: thẻ có đang gắn xe gửi tháng không?');
     ct.HUY_THE = { maThe: the, lyDo: lyDo, ngay: ngay, coXe: coXe };
     tt.push('Hủy thẻ ' + the + ' từ ' + ngay + ' (' + lyDo + ')');
+    xe.push(['Hủy thẻ', '', '', the, ngay, lyDo + (coXe === 'Có' ? ' · đang gắn xe' : '')]);
   }
 
   if (viec.indexOf('GUI_XE') >= 0) {
@@ -1146,6 +1147,9 @@ function lamDepPhieu() {
 const COT_VGX = ['Đã tích hợp', 'Mã căn', 'Việc', 'Loại xe', 'Biển số', 'Số thẻ', 'Mã thẻ 8 số', 'Mã thẻ 10 số', 'Tên trên thẻ',
   'Ngày áp dụng', 'Trạng thái phiếu', 'Mã phiếu', 'Ghi chú', 'Khóa'];
 const TT_VGX = ['Đã tiếp nhận', 'Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
+/** Chỉ các việc làm trên thẻ đang có. "Gắn vào thẻ mới" và "Đăng ký gửi mới" vào thẻ mới không vào danh sách. */
+const VIEC_VGX = ['Gắn vào thẻ đang dùng', 'Ngừng gửi', 'Đăng ký gửi mới', 'Hủy thẻ'];
+const CHUA_SO = 'Chưa ghi số thẻ';
 const khoaXe = x => [x[COT_XE.indexOf('Mã phiếu')], x[COT_XE.indexOf('Việc')], x[COT_XE.indexOf('Biển số')]].map(String).join('|');
 
 function lapViecGanXe() {
@@ -1154,11 +1158,17 @@ function lapViecGanXe() {
     if (!sx || sx.getLastRow() < 2) return 0;
     const c = t => COT_XE.indexOf(t);
     if (String(sx.getRange(1, c('Đã tích hợp') + 1).getValue()) !== 'Đã tích hợp') sx.getRange(1, c('Đã tích hợp') + 1).setValue('Đã tích hợp');
-    const xe = sx.getRange(2, 1, sx.getLastRow() - 1, COT_XE.length).getValues();
-    const capPhieu = {}, sp = sheet(SH.PHIEU);
+    let xe = sx.getRange(2, 1, sx.getLastRow() - 1, COT_XE.length).getValues();
+    // Phiếu có cột Hủy thẻ (kể cả nhập tay trên sheet Phiếu) mà chưa có dòng Hủy thẻ ở sheet Xe: thêm dòng.
+    const coHuy = {}; xe.forEach(x => { if (String(x[c('Việc')]) === 'Hủy thẻ') coHuy[String(x[c('Mã phiếu')])] = 1; });
+    const sp = sheet(SH.PHIEU), them = [];
     if (sp.getLastRow() >= 2) sp.getRange(2, 1, sp.getLastRow() - 1, COT_PHIEU.length).getValues().forEach(v => {
-      const r = docDong(v); if (r['Mã phiếu']) capPhieu[String(r['Mã phiếu'])] = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
+      const r = docDong(v), ma = String(r['Mã phiếu'] || ''), h = String(r['Hủy thẻ'] || '').trim();
+      if (!ma || !h || coHuy[ma]) return;
+      const so = (h.match(/\d{5,6}/g) || []).join(', ') || h.slice(0, 60);
+      them.push([ma, r['Thời gian gửi'], r['Tòa'], txt(r['Căn']), 'Hủy thẻ', '', '', txt(so), '', txt(h), String(r['Trạng thái'] || 'Mới'), txt(r['Họ tên']), '', '', '']);
     });
+    if (them.length) { sx.getRange(sx.getLastRow() + 1, 1, them.length, COT_XE.length).setValues(them); xe = xe.concat(them); }
     const kho = {};
     if (ss.getSheetByName(SH.KHO)) { const k = khoThe(); k.v.forEach((x, i) => { kho[String(k.o(i, 'Số thẻ'))] = i; }); var K = k; }
     let s = ss.getSheetByName(SH.VGX);
@@ -1170,15 +1180,14 @@ function lapViecGanXe() {
     const out = [];
     xe.forEach(x => {
       const tt = String(x[c('Trạng thái')] || ''), viec = String(x[c('Việc')] || '');
-      if (!viec || String(x[c('Đã tích hợp')] || '') || TT_VGX.indexOf(tt) < 0) return;
+      if (VIEC_VGX.indexOf(viec) < 0 || String(x[c('Đã tích hợp')] || '') || TT_VGX.indexOf(tt) < 0) return;
       const ma = String(x[c('Mã phiếu')]), key = khoaXe(x);
-      let so = String(x[c('Thẻ gắn')] || '').match(/\d{5,6}/g) || [];
-      if (!so.length) so = capPhieu[ma] || [];
-      if (viec === 'Đăng ký gửi mới' && !/\d{5,6}/.test(String(x[c('Thẻ gắn')] || '')) && so.length > 1) so = so.slice(0, 1);
+      const so = String(x[c('Thẻ gắn')] || '').match(/\d{5,6}/g) || [];
+      if (viec === 'Đăng ký gửi mới' && !so.length) return;   // gửi xe vào thẻ mới: không thuộc danh sách này
       (so.length ? so : ['']).forEach(n => {
         const i = kho[n], o = t => (i === undefined || !K) ? '' : K.o(i, t);
         out.push([tichCu[key + '#' + n] === true, txt(maCan(x[c('Tòa')], x[c('Căn')])), viec, x[c('Loại xe')], txt(x[c('Biển số')]),
-          n ? txt(n) : 'Chờ cấp thẻ', txt(o('Mã thẻ 8 số')), txt(o('Mã thẻ 10 số')), txt(o('Tên trên danh sách')),
+          n ? txt(n) : CHUA_SO, txt(o('Mã thẻ 8 số')), txt(o('Mã thẻ 10 số')), txt(o('Tên trên danh sách')),
           x[c('Ngày áp dụng')], tt, ma, txt(x[c('Ghi chú')]), txt(key)]);
       });
     });
@@ -1202,10 +1211,10 @@ function lamDepVGX(s, n) {
   s.getRange(2, 10, m, 1).setNumberFormat('dd/MM/yyyy');
   try { s.hideColumns(COT_VGX.length); } catch (e) { /* chỉ là định dạng */ }
   const viec = { 'Đăng ký gửi mới': ['#fbe9cc', '#a8650a'], 'Gắn vào thẻ mới': ['#d9f0e3', '#1e7d4f'], 'Gắn vào thẻ đang dùng': ['#d9f0e3', '#1e7d4f'],
-    'Ngừng gửi': ['#fbeae8', '#c0392b'], 'Thay đổi thông tin': ['#ecdff8', '#7b3fb0'] };
+    'Ngừng gửi': ['#fbeae8', '#c0392b'], 'Hủy thẻ': ['#e5e7eb', '#374151'] };
   const luat = Object.keys(viec).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
     .setBackground(viec[k][0]).setFontColor(viec[k][1]).setRanges([s.getRange(2, 3, m, 1)]).build());
-  luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Chờ cấp thẻ').setFontColor('#c0392b').setRanges([s.getRange(2, 6, m, 1)]).build());
+  luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(CHUA_SO).setFontColor('#c0392b').setRanges([s.getRange(2, 6, m, 1)]).build());
   Object.keys(MAU_TOA || {}).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith(t + '.')
     .setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges([s.getRange(2, 2, m, 1)]).build()));
   s.setConditionalFormatRules(luat);
@@ -1219,7 +1228,7 @@ function tichGanXe(e) {
   const v = s.getRange(2, 1, s.getLastRow() - 1, COT_VGX.length).getValues();
   const nhom = {};
   v.forEach(x => { if (x[13]) (nhom[x[13]] = nhom[x[13]] || []).push(x); });
-  const xong = Object.keys(nhom).filter(k => nhom[k].every(x => x[0] === true) && nhom[k].every(x => /^\d{5,6}$/.test(String(x[5]))));
+  const xong = Object.keys(nhom).filter(k => nhom[k].every(x => x[0] === true));
   if (!xong.length) return;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -1230,18 +1239,21 @@ function tichGanXe(e) {
     xong.forEach(key => {
       xe.forEach((x, j) => { if (khoaXe(x) === key && !String(x[cT - 1] || '')) sx.getRange(j + 2, cT).setValue(txt(luc)); });
       const d = nhom[key][0], bien = String(d[4]).trim(), viec = String(d[2]);
-      if (k && bien) nhom[key].forEach(x => {
+      if (k && (bien || viec === 'Hủy thẻ')) nhom[key].forEach(x => {
         const i = k.v.findIndex((y, j) => String(k.o(j, 'Số thẻ')) === String(x[5]));
         if (i < 0) return;
         const cu = String(k.o(i, 'Biển số xe') || '');
-        if (viec === 'Ngừng gửi') {
+        if (viec === 'Hủy thẻ') {
+          const gc = String(k.o(i, 'Ghi chú') || '');
+          k.dat(i, 'Ghi chú', txt((gc ? gc + ' · ' : '') + 'Đã hủy trên phần mềm ' + luc));
+        } else if (viec === 'Ngừng gửi') {
           const con = cu.split(/\s*[,;\n]\s*/).filter(b => b && b.replace(/\W/g, '').toUpperCase() !== bien.replace(/\W/g, '').toUpperCase());
           if (con.join(', ') !== cu) k.dat(i, 'Biển số xe', txt(con.join(', ')));
         } else if (viec !== 'Thay đổi thông tin' && cu.replace(/\W/g, '').toUpperCase().indexOf(bien.replace(/\W/g, '').toUpperCase()) < 0) {
           k.dat(i, 'Biển số xe', txt(cu ? cu + ', ' + bien : bien));
         }
       });
-      sheet(SH.NK).appendRow([new Date(), d[11], txt(nguoi), txt('Đã tích hợp xe ' + bien + ' (' + viec + ') vào thẻ ' + nhom[key].map(x => x[5]).join(', '))]);
+      sheet(SH.NK).appendRow([new Date(), d[11], txt(nguoi), txt(viec === 'Hủy thẻ' ? 'Đã hủy trên phần mềm thẻ ' + nhom[key].map(x => x[5]).join(', ') : 'Đã tích hợp xe ' + bien + ' (' + viec + ') vào thẻ ' + nhom[key].map(x => x[5]).join(', '))]);
     });
   } finally { lock.releaseLock(); }
   lapViecGanXe();

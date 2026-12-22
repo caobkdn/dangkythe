@@ -615,6 +615,23 @@ t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong →
   assert.strictEqual(khoTheo(e, 10292)['Biển số xe'], '75B-111.11, 75A-999.99');
 });
 
+t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn vào thẻ mới / gửi xe vào thẻ mới thì không', () => {
+  const e = moiKho();
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Nguyễn Thị Thuê', sdt: '0905333444', tuCach: 'Chủ sở hữu', camKet: [true, true, true],
+    viec: ['HUY_THE', 'GUI_XE'], huyThe: { maThe: '10300', lyDo: 'Mất thẻ', ngay: '2026-12-22', coXe: 'Không' },
+    guiXe: [{ loai: 'Xe máy', bien: '75A-1', the: 'Thẻ mới' }, { loai: 'Xe máy', bien: '75A-2', the: '10001' }], thanhToan: 'Tiền mặt tại VP CSKH' }]);
+  assert(r.ok, JSON.stringify(r));
+  const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][c('Trạng thái')] = 'Đã tiếp nhận';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
+  const v = e._sheets['Việc gắn xe'], ds = v.rows.slice(1).filter(x => x[11] === r.data.ma);
+  assert.deepStrictEqual(ds.map(x => x[2] + ':' + x[5] + ':' + x[4]).sort(), ['Hủy thẻ:10300:', 'Đăng ký gửi mới:10001:75A-2']);
+  const j = v.rows.findIndex(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
+  v.rows[j][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j + 1, 1, 'false'));
+  assert(/Đã hủy trên phần mềm/.test(khoTheo(e, 10300)['Ghi chú']));
+  assert(!v.rows.some(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ'));
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
