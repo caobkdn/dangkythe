@@ -609,7 +609,11 @@ t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong →
   assert(v.rows.some(x => x[11] === r.data.ma && x[0] === true), 'tích một phần thì vẫn giữ');
   const j2 = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10292');
   v.rows[j2][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j2 + 1, 1, 'false'));
-  assert(!v.rows.some(x => x[11] === r.data.ma), 'tích đủ thì dòng biến mất');
+  const xong = v.rows.filter(x => x[11] === r.data.ma);
+  assert.strictEqual(xong.length, 2, 'tích đủ thì dòng vẫn hiện (xám) trong 7 ngày');
+  assert(xong.every(x => x[0] === true && String(x[13]).length > 5), 'có giờ tích hợp');
+  e.khiSuaSheet(suKien('Việc gắn xe', 2, 1, 'true'));   // không tích lại lần nữa
+  assert.strictEqual(e._sheets['Nhật ký'].rows.filter(x => /Đã tích hợp xe 75A-999/.test(x[3])).length, 1);
   assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã hoàn thành', 'tích đủ → phiếu tự sang Đã hoàn thành');
   const xe = e._sheets['Xe'], h = xe.rows[0];
   assert(String(xe.rows.find(x => x[0] === r.data.ma)[h.indexOf('Đã tích hợp')]).length > 5);
@@ -630,7 +634,11 @@ t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn v�
   const j = v.rows.findIndex(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
   v.rows[j][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j + 1, 1, 'false'));
   assert(/Đã hủy trên phần mềm/.test(khoTheo(e, 10300)['Ghi chú']));
-  assert(!v.rows.some(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ'));
+  const jh = v.rows.findIndex(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
+  assert(jh > 0 && String(v.rows[jh][13]).length > 5, 'đã xong: còn hiện, có giờ');
+  v.rows[jh][0] = false; e.khiSuaSheet(suKien('Việc gắn xe', jh + 1, 1, 'true'));   // bỏ tích → quay lại việc cần làm
+  const lai = v.rows.find(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
+  assert(lai && lai[0] === false && !lai[13], 'bỏ tích thì quay lại danh sách chờ');
 });
 
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {

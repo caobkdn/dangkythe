@@ -1168,7 +1168,13 @@ function lamDepPhieu() {
  * biển số vào cột Biển số xe của thẻ trong Kho (Ngừng gửi thì bỏ biển ra), rồi dòng biến khỏi danh sách.
  * Không sửa tay các cột khác ở sheet này: mỗi lần cập nhật, sheet được lập lại. */
 const COT_VGX = ['Đã tích hợp', 'Mã căn', 'Việc', 'Loại xe', 'Biển số', 'Số thẻ', 'Mã thẻ 8 số', 'Mã thẻ 10 số', 'Tên trên thẻ',
-  'Ngày áp dụng', 'Trạng thái phiếu', 'Mã phiếu', 'Ghi chú', 'Khóa'];
+  'Ngày áp dụng', 'Trạng thái phiếu', 'Mã phiếu', 'Ghi chú', 'Tích hợp lúc', 'Khóa'];
+const V_KHOA = COT_VGX.indexOf('Khóa'), V_LUC = COT_VGX.indexOf('Tích hợp lúc'), V_MA = COT_VGX.indexOf('Mã phiếu');
+const NGAY_GIU_VGX = 7;   // dòng đã tích hợp còn hiện (chữ xám) trong 7 ngày
+/** Giờ tích hợp ghi ở sheet Xe (chuỗi dd/MM/yyyy HH:mm hoặc ngày) → Date. */
+const docLucTH = v => { if (Object.prototype.toString.call(v) === '[object Date]') return v;
+  const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : null; };
 const TT_VGX = ['Đã tiếp nhận', 'Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
 /** Chỉ các việc làm trên thẻ đang có. "Gắn vào thẻ mới" và "Đăng ký gửi mới" vào thẻ mới không vào danh sách. */
 const VIEC_VGX = ['Gắn vào thẻ đang dùng', 'Ngừng gửi', 'Đăng ký gửi mới', 'Hủy thẻ'];
@@ -1199,21 +1205,29 @@ function lapViecGanXe() {
     if (moi) s = ss.insertSheet(SH.VGX);
     const tichCu = {};   // giữ ô đã tích dở (phiếu nhiều thẻ mới tích một phần)
     if (!moi && s.getLastRow() >= 2) s.getRange(2, 1, s.getLastRow() - 1, COT_VGX.length).getValues()
-      .forEach(x => { if (x[0] === true) tichCu[x[13] + '#' + x[5]] = true; });
-    const out = [];
+      .forEach(x => { if (x[0] === true && !x[V_LUC]) tichCu[x[V_KHOA] + '#' + x[5]] = true; });
+    const out = [], daXong = [], han = Date.now() - NGAY_GIU_VGX * 864e5;
     xe.forEach(x => {
-      const tt = String(x[c('Trạng thái')] || ''), viec = String(x[c('Việc')] || '');
-      if (VIEC_VGX.indexOf(viec) < 0 || String(x[c('Đã tích hợp')] || '') || TT_VGX.indexOf(tt) < 0) return;
+      const tt = String(x[c('Trạng thái')] || ''), viec = String(x[c('Việc')] || ''), lucTH = String(x[c('Đã tích hợp')] || '');
+      if (VIEC_VGX.indexOf(viec) < 0) return;
+      let dich = out;
+      if (lucTH) {   // đã tích hợp: giữ 7 ngày, xếp cuối, chữ xám
+        const d = docLucTH(x[c('Đã tích hợp')]);
+        if (!d || d.getTime() < han) return;
+        dich = daXong;
+      } else if (TT_VGX.indexOf(tt) < 0) return;
       const ma = String(x[c('Mã phiếu')]), key = khoaXe(x);
       const so = String(x[c('Thẻ gắn')] || '').match(/\d{5,6}/g) || [];
       if (viec === 'Đăng ký gửi mới' && !so.length) return;   // gửi xe vào thẻ mới: không thuộc danh sách này
       (so.length ? so : ['']).forEach(n => {
         const i = kho[n], o = t => (i === undefined || !K) ? '' : K.o(i, t);
-        out.push([tichCu[key + '#' + n] === true, txt(maCan(x[c('Tòa')], x[c('Căn')])), viec, x[c('Loại xe')], txt(x[c('Biển số')]),
+        dich.push([lucTH ? true : tichCu[key + '#' + n] === true, txt(maCan(x[c('Tòa')], x[c('Căn')])), viec, x[c('Loại xe')], txt(x[c('Biển số')]),
           n ? txt(n) : CHUA_SO, txt(o('Mã thẻ 8 số')), txt(o('Mã thẻ 10 số')), txt(o('Tên trên danh sách')),
-          x[c('Ngày áp dụng')], tt, ma, txt(x[c('Ghi chú')]), txt(key)]);
+          x[c('Ngày áp dụng')], tt, ma, txt(x[c('Ghi chú')]), txt(lucTH), txt(key)]);
       });
     });
+    daXong.sort((a, b) => (docLucTH(b[V_LUC]) || 0) - (docLucTH(a[V_LUC]) || 0));
+    out.push.apply(out, daXong);
     const nCu = s.getLastRow();
     s.getRange(1, 1, 1, COT_VGX.length).setValues([COT_VGX]);
     if (nCu >= 2) s.getRange(2, 1, nCu - 1, COT_VGX.length).clearContent();
@@ -1227,7 +1241,7 @@ function lamDepVGX(s, n) {
   const m = Math.max(n, 1);
   s.getRange(1, 1, 1, COT_VGX.length).setBackground('#1f6f5c').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   s.setFrozenRows(1);
-  [90, 80, 150, 130, 120, 70, 95, 110, 190, 95, 120, 170, 200, 60].forEach((w, i) => s.setColumnWidth(i + 1, w));
+  [90, 80, 150, 130, 120, 70, 95, 110, 190, 95, 120, 170, 200, 120, 60].forEach((w, i) => s.setColumnWidth(i + 1, w));
   s.getRange(2, 1, Math.max(s.getMaxRows() - 1, 1), 1).clearDataValidations();
   s.getRange(2, 1, m, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setHorizontalAlignment('center');
   s.getRange(2, 5, m, 4).setFontWeight('bold').setNumberFormat('@');
@@ -1235,8 +1249,10 @@ function lamDepVGX(s, n) {
   try { s.hideColumns(COT_VGX.length); } catch (e) { /* chỉ là định dạng */ }
   const viec = { 'Đăng ký gửi mới': ['#fbe9cc', '#a8650a'], 'Gắn vào thẻ mới': ['#d9f0e3', '#1e7d4f'], 'Gắn vào thẻ đang dùng': ['#d9f0e3', '#1e7d4f'],
     'Ngừng gửi': ['#fbeae8', '#c0392b'], 'Hủy thẻ': ['#e5e7eb', '#374151'] };
-  const luat = Object.keys(viec).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
-    .setBackground(viec[k][0]).setFontColor(viec[k][1]).setRanges([s.getRange(2, 3, m, 1)]).build());
+  const luat = [SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + String.fromCharCode(65 + V_LUC) + '2<>""')
+    .setBackground('#eef0f2').setFontColor('#9ca3af').setRanges([s.getRange(2, 1, m, COT_VGX.length)]).build()];   // đã tích hợp: xám
+  luat.push.apply(luat, Object.keys(viec).map(k => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k)
+    .setBackground(viec[k][0]).setFontColor(viec[k][1]).setRanges([s.getRange(2, 3, m, 1)]).build()));
   luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(CHUA_SO).setFontColor('#c0392b').setRanges([s.getRange(2, 6, m, 1)]).build());
   Object.keys(MAU_TOA || {}).forEach(t => luat.push(SpreadsheetApp.newConditionalFormatRule().whenTextStartsWith(t + '.')
     .setBackground(MAU_TOA[t][0]).setFontColor(MAU_TOA[t][1]).setRanges([s.getRange(2, 2, m, 1)]).build()));
@@ -1250,9 +1266,15 @@ function tichGanXe(e) {
   const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
   const v = s.getRange(2, 1, s.getLastRow() - 1, COT_VGX.length).getValues();
   const nhom = {};
-  v.forEach(x => { if (x[13]) (nhom[x[13]] = nhom[x[13]] || []).push(x); });
+  v.forEach(x => { if (x[V_KHOA] && !x[V_LUC]) (nhom[x[V_KHOA]] = nhom[x[V_KHOA]] || []).push(x); });
   const xong = Object.keys(nhom).filter(k => nhom[k].every(x => x[0] === true));
-  if (!xong.length) return;
+  const boTich = v.filter(x => x[V_KHOA] && x[V_LUC] && x[0] !== true).map(x => String(x[V_KHOA]));   // bỏ tích dòng đã xong → làm lại
+  if (boTich.length) {
+    const sx = sheet(SH.XE), xe = sx.getRange(2, 1, sx.getLastRow() - 1, COT_XE.length).getValues(), cT = COT_XE.indexOf('Đã tích hợp') + 1;
+    xe.forEach((x, j) => { if (boTich.indexOf(khoaXe(x)) >= 0 && String(x[cT - 1] || '')) sx.getRange(j + 2, cT).setValue(''); });
+    v.filter(x => boTich.indexOf(String(x[V_KHOA])) >= 0).forEach(x => sheet(SH.NK).appendRow([new Date(), x[V_MA], txt(nguoi), txt('Bỏ tích Đã tích hợp: xe ' + x[4] + ' (' + x[2] + ') thẻ ' + x[5])]));
+  }
+  if (!xong.length) { if (boTich.length) lapViecGanXe(); return; }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -1292,7 +1314,7 @@ function hoanThanhTheoGanXe(ma, nguoi) {
   const tt = String(p.r['Trạng thái'] || '');
   if (['Mới', 'Đã tiếp nhận', 'Đã chuyển BPKT'].indexOf(tt) < 0) return '';
   const s = bangTinh().getSheetByName(SH.VGX);
-  if (s && s.getLastRow() >= 2 && s.getRange(2, 12, s.getLastRow() - 1, 1).getValues().some(x => String(x[0]) === ma)) return '';
+  if (s && s.getLastRow() >= 2 && s.getRange(2, 1, s.getLastRow() - 1, COT_VGX.length).getValues().some(x => String(x[V_MA]) === ma && !x[V_LUC])) return '';
   if (bangTinh().getSheetByName(SH.KHO)) {
     const k = khoThe(), ds = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Mã phiếu')).trim() === ma);
     if (ds.some(i => !O_TICH.some(([cot]) => daTich(k.o(i, cot))))) return '';   // còn thẻ cấp mới chưa làm
