@@ -302,7 +302,8 @@
     </div>
 
     <div id="errGui" class="err hide"></div>
-    <button class="btn" id="btnGui" onclick="gui()">Gửi đăng ký</button>
+    <p class="hint" id="camNhac" style="text-align:center;margin:6px 0">Tích đủ 3 ô xác nhận ở mục 4 để gửi đăng ký.</p>
+    <button class="btn" id="btnGui" onclick="gui()" disabled>Gửi đăng ký</button>
     <p class="priv">🔒 Thông tin chỉ Ban Quản lý tòa nhà xem và chỉ dùng cho quản lý vận hành tòa nhà.</p>
   </div>
 
@@ -681,7 +682,7 @@ function moi(){
   S.xong = false; S.httt = ''; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.remove('on-sel')); S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[];
   ['ltCu','ltCuThe','dxThe','gxThe','gxBien','gxGc','htThe','htKhac','htNgay','dxBien','dxNd','nxBien','nxThe','nxNgay','nxGc'].forEach(id=>$(id).value='');
   $('htLyDo').value=''; $('htKhac').classList.add('hide'); $('ltGanCu').checked=false; $('ltCuBox').classList.add('hide');
-  document.querySelectorAll('.cam').forEach(c=>c.checked=false);
+  document.querySelectorAll('.cam').forEach(c=>c.checked=false); capNutGui();
   document.querySelectorAll('#ltLyDo button,#htXe button').forEach(b=>b.classList.remove('on-sel'));
   $('ltMat').classList.add('hide'); $('ltCuTheBox').classList.add('hide'); $('ltSo').textContent='1'; $('ltNguoi').innerHTML=''; veNguoi(); tinhPhi(); st('stNgung');
   veAnh(); veViec(); loi('errGui',''); show('viewGui'); window.scrollTo(0,0);
@@ -864,6 +865,11 @@ function veMine(){
       '<p class="hint" style="margin-top:14px">Hotline BQLTN: <a href="tel:0369498968">036 94 98 968</a></p>';
   });
 })();
+
+/* Chỉ cho gửi khi đã tích đủ 3 ô xác nhận */
+function capNutGui(){ const du = Array.from(document.querySelectorAll('.cam')).every(c=>c.checked);
+  $('btnGui').disabled = !du; $('camNhac').classList.toggle('hide', du); }
+document.querySelectorAll('.cam').forEach(c=>c.addEventListener('change', capNutGui));
 </script>
 </body>
 </html>

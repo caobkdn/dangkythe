@@ -92,7 +92,7 @@ t('chặn công thức trong ô (=, +, -, @)', () => {
   const r = post(env, 'guiPhieu', [d]);
   assert(r.ok, r.error);
   const p = env._sheets['Phiếu'].rows[3];
-  assert.strictEqual(p[env._sheets['Phiếu'].rows[0].indexOf('Họ tên')], '=HYPERLINK("x")', 'ghi dạng chữ, không thành công thức');
+  assert.strictEqual(p[env._sheets['Phiếu'].rows[0].indexOf('Họ tên người đăng ký')], '=HYPERLINK("x")', 'ghi dạng chữ, không thành công thức');
 });
 
 t('hủy thẻ lý do khác + ngày sai định dạng', () => {
@@ -400,7 +400,7 @@ t('sửa trên Sheet: đổi Trạng thái sang Đã chuyển BPKT cũng tự c�
 t('phiếu nhập tay trên Sheet: tự tạo mã, Tên chủ nhà, cấp thẻ khi Đã chuyển BPKT', () => {
   const e = moiKho();
   const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
-  const row = hd.map(() => ''); row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên')] = 'Cô Hoa'; row[c('Số thẻ')] = 2;
+  const row = hd.map(() => ''); row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên người đăng ký')] = 'Cô Hoa'; row[c('Số thẻ')] = 2;
   sp.rows.push(row); const i = sp.rows.length - 1;
   e.khiSuaSheet(suKien('Phiếu', i + 1, c('Số thẻ') + 1, ''));
   assert(/^W1\.1205-T/.test(sp.rows[i][c('Mã phiếu')]), sp.rows[i][c('Mã phiếu')]);
@@ -435,7 +435,7 @@ t('xóa tay trên Phiếu: xóa dòng / xóa ô Thẻ đã cấp thì Kho trả 
 t('nhập tay ghi "CSKH" ở cột Mã phiếu: mỗi phiếu được mã riêng, không cấp chồng; suaMaPhieuTay sửa dữ liệu cũ', () => {
   const e = moiKho();
   const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
-  const them = (can, so) => { const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = can; row[c('Họ tên')] = 'X';
+  const them = (can, so) => { const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = can; row[c('Họ tên người đăng ký')] = 'X';
     row[c('Số thẻ')] = so; row[c('Trạng thái')] = 'Đã chuyển BPKT'; sp.rows.push(row); const i = sp.rows.length - 1;
     e.khiSuaSheet(suKien('Phiếu', i + 1, c('Số thẻ') + 1, '')); return i; };
   const a1 = them('1205', 1), a2 = them('0201', 1);
@@ -514,7 +514,7 @@ t('tiêu đề Kho thẻ có ghi chú dòng 2 (Mã thẻ 10 số\\n(W3)) vẫn c
 t('Gắn xe vào thẻ chỉ ghi biển số: dùng thẻ đã cấp của phiếu, hoặc thẻ duy nhất của căn', () => {
   const e = moiKho();
   const sp = e._sheets['Phiếu'], hd = sp.rows[0], c = k => hd.indexOf(k);
-  const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên')] = 'X';
+  const row = hd.map(() => ''); row[c('Mã phiếu')] = 'CSKH'; row[c('Tòa')] = 'W1'; row[c('Căn')] = '1205'; row[c('Họ tên người đăng ký')] = 'X';
   row[c('Số thẻ')] = 1; row[c('Gắn xe vào thẻ')] = '75H1- 367.34'; sp.rows.push(row); const i = sp.rows.length - 1;
   e.khiSuaSheet(suKien('Phiếu', i + 1, c('Gắn xe vào thẻ') + 1, ''));
   sp.rows[i][c('Trạng thái')] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
@@ -610,6 +610,7 @@ t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong →
   const j2 = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10292');
   v.rows[j2][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j2 + 1, 1, 'false'));
   assert(!v.rows.some(x => x[11] === r.data.ma), 'tích đủ thì dòng biến mất');
+  assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã hoàn thành', 'tích đủ → phiếu tự sang Đã hoàn thành');
   const xe = e._sheets['Xe'], h = xe.rows[0];
   assert(String(xe.rows.find(x => x[0] === r.data.ma)[h.indexOf('Đã tích hợp')]).length > 5);
   assert.strictEqual(khoTheo(e, 10292)['Biển số xe'], '75B-111.11, 75A-999.99');
