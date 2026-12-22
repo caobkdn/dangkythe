@@ -761,6 +761,42 @@ function xuLySua(e) {
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
 }
 
+/** Chạy tay: điền bù theo dữ liệu hiện có. Phiếu cũ chưa có Tên chủ nhà → lấy từ Kho thẻ.
+ *  Sheet Xe: dòng cũ chưa có Họ tên / Tên trên thẻ / Mã thẻ → lấy từ Phiếu và Kho thẻ. Chỉ điền ô đang trống. */
+function capNhatToanBo() {
+  const sp = sheet(SH.PHIEU), n = sp.getLastRow(), ten = {};
+  let dPhieu = 0, dXe = 0;
+  if (n >= 2) {
+    const cChu = COT_PHIEU.indexOf('Tên chủ nhà') + 1;
+    sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach((v, j) => {
+      const r = docDong(v);
+      if (r['Mã phiếu']) ten[String(r['Mã phiếu'])] = r['Họ tên'];
+      if (String(r['Tên chủ nhà'] || '')) return;
+      const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
+      if (!/^W[1-4]$/.test(toa) || !canHopLe(can)) return;
+      const t = tenChuTuKho(toa, can);
+      if (t) { sp.getRange(j + 2, cChu).setValue(txt(t)); dPhieu++; }
+    });
+  }
+  const sx = sheet(SH.XE), m = sx.getLastRow();
+  if (m >= 2) {
+    const c = t => COT_XE.indexOf(t);
+    const v = sx.getRange(2, 1, m - 1, COT_XE.length).getValues();
+    v.forEach((x, j) => {
+      let doi = false;
+      const ht = ten[String(x[c('Mã phiếu')])];
+      if (!String(x[c('Họ tên')] || '') && ht) { x[c('Họ tên')] = txt(ht); doi = true; }
+      if (!String(x[c('Tên trên thẻ')] || '') && !String(x[c('Mã thẻ')] || '')) {
+        const t = theTheoSo(String(x[c('Tòa')]).trim().toUpperCase(), chuanCan(x[c('Căn')]), x[c('Thẻ gắn')]);
+        if (t.ten || t.ma) { x[c('Tên trên thẻ')] = txt(t.ten); x[c('Mã thẻ')] = txt(t.ma); doi = true; }
+      }
+      if (doi) { sx.getRange(j + 2, c('Họ tên') + 1, 1, 3).setValues([[x[c('Họ tên')], x[c('Tên trên thẻ')], x[c('Mã thẻ')]]]); dXe++; }
+    });
+  }
+  lamDepPhieu(); lamDepXe(); if (bangTinh().getSheetByName(SH.KHO)) lamDepKho();
+  Logger.log('Điền Tên chủ nhà cho ' + dPhieu + ' phiếu; cập nhật ' + dXe + ' dòng sheet Xe.');
+}
+
 /** Mã phiếu do hệ thống tạo, ví dụ W1.1205-T1222-001-ABC (bản cũ: W3-T1208-001-3PP). */
 function laMaPhieu(ma) { return /^W[1-4].*-T\d{4}-\d{3}-[A-Z0-9]{3}$/i.test(String(ma || '').trim()); }
 

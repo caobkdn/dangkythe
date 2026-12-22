@@ -459,6 +459,19 @@ t('nhập tay ghi "CSKH" ở cột Mã phiếu: mỗi phiếu được mã riên
   assert.strictEqual(khoTheo(e, Number(n1))['Mã phiếu'], m1);
 });
 
+t('capNhatToanBo: điền bù Tên chủ nhà phiếu cũ và cột mới sheet Xe', () => {
+  const e = moiKho();
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Lê Văn Gắn', sdt: '0905333444', tuCach: 'Người thuê',
+    camKet: [true, true, true], viec: ['GAN_XE'], ganXe: { maThe: '10001', bien: ['75A-111.11'] } }]);
+  const sp = e._sheets['Phiếu'], hp = sp.rows[0], i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  sp.rows[i][hp.indexOf('Tên chủ nhà')] = '';
+  const sx = e._sheets['Xe'], hx = sx.rows[0], v = sx.rows.slice(-1)[0];
+  ['Họ tên', 'Tên trên thẻ', 'Mã thẻ'].forEach(k => v[hx.indexOf(k)] = '');
+  e.capNhatToanBo();
+  assert.strictEqual(sp.rows[i][hp.indexOf('Tên chủ nhà')], 'Trần Văn A');
+  assert.deepStrictEqual([v[hx.indexOf('Họ tên')], v[hx.indexOf('Tên trên thẻ')]], ['Lê Văn Gắn', '10001: Trần Văn A']);
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
