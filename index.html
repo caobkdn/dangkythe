@@ -470,6 +470,23 @@ function veThe(){
     });
     hint.textContent = 'Thẻ không có trong danh sách thì ghi thêm số thẻ vào ô trên, cách nhau bằng dấu phẩy.';
   });
+  veXeThe();
+}
+/* Gửi xe mới: mỗi xe hiện các thẻ của căn để tích chọn (một xe gắn được nhiều thẻ) */
+function veXeThe(){
+  const ds = S.the || [];
+  document.querySelectorAll('#xeList .vh').forEach(vh=>{
+    const box = vh.querySelector('.xChon'), o_ = vh.querySelector('.xThe');
+    if (!box || !o_) return;
+    if (!ds.length) { box.innerHTML = '<div class="hint" style="margin:4px 0 0">' + (S.theKey ? 'Chưa thấy thẻ nào của căn này trong danh sách. Vui lòng ghi số in trên thẻ.' : 'Nhập tòa và căn ở trên để hiện các thẻ căn hộ đang có.') + '</div>'; return; }
+    const chon = (o_.value.match(/\d{5,6}/g) || []);
+    box.innerHTML = '<div class="hint" style="margin:4px 0">Tích chọn thẻ đang dùng để gắn xe này:</div>' +
+      ds.map(t=>`<label class="ck" style="margin-top:6px"><input type="checkbox" class="ckXeThe" value="${esc(t.so)}" ${chon.indexOf(t.so)>=0?'checked':''}><span>Thẻ số <b>${esc(t.so)}</b>${t.chuaNhan?' <span class="opt">(đang làm, chưa nhận)</span>':''}</span></label>`).join('');
+    box.querySelectorAll('.ckXeThe').forEach(cb=>cb.onchange=()=>{
+      const cu = o_.value.split(/[,;\s]+/).filter(x=>x && !ds.some(t=>t.so===x));
+      o_.value = Array.from(box.querySelectorAll('.ckXeThe:checked')).map(x=>x.value).concat(cu).join(', ');
+    });
+  });
 }
 function kiemCan(){
   napThe();
@@ -546,11 +563,14 @@ function veXe(){
       <label class="l">Gắn vào thẻ</label>
       ${coLam?`<label class="ck" style="margin:0 0 8px"><input type="checkbox" class="xMoi" ${moi?'checked':''}><span>Thẻ mới làm trong phiếu này</span></label>`:''}
       <input type="text" class="xThe ${moi?'hide':''}" maxlength="120" value="${esc(moi?'':(x.the==='Thẻ mới'?'':x.the))}" placeholder="Số thẻ đang dùng, ví dụ 10596" autocapitalize="characters" list="dsThe">
+      <div class="xChon ${moi?'hide':''}"></div>
       <label class="l">Ghi chú <span class="opt">(không bắt buộc)</span></label>
       <input type="text" class="xGc" maxlength="200" value="${esc(x.ghiChu)}" placeholder="Ví dụ: màu xe, hiệu xe">
     </div>`;
   }).join('');
-  $('xeList').querySelectorAll('.xMoi').forEach(cb=>cb.onchange=()=>cb.closest('.vh').querySelector('.xThe').classList.toggle('hide', cb.checked));
+  $('xeList').querySelectorAll('.xMoi').forEach(cb=>cb.onchange=()=>{ const vh = cb.closest('.vh');
+    vh.querySelector('.xThe').classList.toggle('hide', cb.checked); vh.querySelector('.xChon').classList.toggle('hide', cb.checked); });
+  veXeThe();
   $('xeAdd').classList.toggle('hide', S.xe.length >= 5);
   $('xeList').querySelectorAll('.xLoai').forEach(sel=>sel.onchange = tinhPhiXe);
   tinhPhiXe();
