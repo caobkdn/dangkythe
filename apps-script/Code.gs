@@ -103,10 +103,10 @@ const TT_KHO = ['Trống', 'Đã cấp', 'Cần xem', 'Không dùng'];
 /** Từ các trạng thái này trở đi, phiếu làm thẻ được tự cấp thẻ trống (nếu chưa cấp). */
 const TT_CAP_THE = ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận thẻ', 'Đã nhận thẻ'];
 /** Nguồn thẻ trống của từng tòa (theo BQLTN 21/12/2026): mỗi tòa lấy thẻ "Trống" trong danh sách tòa nào, mã thẻ 10 số bắt đầu bằng gì.
- *  W2 lấy thẻ của danh sách W3 có mã 10 số bắt đầu bằng 4. W3 hiện chưa có nguồn. Tòa không ghi ở đây: lấy danh sách của chính tòa. */
+ *  W2 lấy thẻ của danh sách W3 có mã 10 số bắt đầu bằng 4. W3 lấy thẻ W3 còn trống, hết thì lấy của danh sách W4. Tòa không ghi ở đây: lấy danh sách của chính tòa. */
 const NGUON_THE = {
   W2: [{ ds: 'W3', dau10: '4' }],
-  W3: []
+  W3: [{ ds: 'W3' }, { ds: 'W4' }]   // 24/12/2026: W3 hết thẻ, dùng thẻ trống của danh sách W4
 };
 
 const MAC_DINH = {

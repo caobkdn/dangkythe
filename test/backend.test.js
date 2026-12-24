@@ -641,7 +641,7 @@ t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn v�
   assert(lai && lai[0] === false && !lai[13], 'bỏ tích thì quay lại danh sách chờ');
 });
 
-t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có nguồn thì báo; từ chối trả về danh sách W3', () => {
+t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 hết thì lấy thẻ W4; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),
     dongKho({ 'Tòa': 'W3', 'Số thẻ': 30702, 'Tình trạng': 'Trống', 'Mã thẻ 8 số': '07524133', 'Mã thẻ 10 số': '4235382565' }));
@@ -652,8 +652,12 @@ t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 chưa có n
   assert.strictEqual(u.data.theCap, '30702', 'không lấy 20056 của W2, không lấy 30698 (đầu 0)');
   const a = khoTheo(e, 30702); assert.strictEqual(a['Tòa'], 'W2'); assert(/lấy từ danh sách W3/.test(a['Ghi chú']));
   assert.strictEqual(khoTheo(e, 20056)['Tình trạng'], 'Trống');
+  k.rows.push(dongKho({ 'Tòa': 'W4', 'Số thẻ': 40300, 'Tình trạng': 'Trống', 'Mã thẻ 8 số': '01234567' }));
   const r3 = g('W3', '0501');
-  assert(/W3 chưa có nguồn thẻ trống/.test(post(e, 'qlCapNhat', [key, r3.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]).data.canhBao));
+  assert.strictEqual(post(e, 'qlCapNhat', [key, r3.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]).data.theCap, '30698', 'W3 lấy thẻ W3 còn trống trước');
+  const r4 = g('W3', '0502');
+  assert.strictEqual(post(e, 'qlCapNhat', [key, r4.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]).data.theCap, '40300', 'W3 hết thì lấy thẻ W4');
+  const w = khoTheo(e, 40300); assert.strictEqual(w['Tòa'], 'W3'); assert(/lấy từ danh sách W4/.test(w['Ghi chú']));
   post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Từ chối', nguoi: 'Lan' }]);
   const b = khoTheo(e, 30702); assert.deepStrictEqual([b['Tòa'], b['Tình trạng'], b['Ghi chú']], ['W3', 'Trống', '']);
 });
