@@ -630,11 +630,11 @@ function qlCapNhat(key, ma, u) {
  * Cột Tóm tắt và Chi tiết (JSON) để máy đọc, được ẩn đi. */
 
 /** Biểu tượng màu của từng trạng thái, cùng màu với ô Trạng thái trên Sheet; đặt đầu mỗi tin Telegram. */
-const ICON_TT = { 'Mới': '🔴', 'Đã tiếp nhận': '🔵', 'Đã chuyển BPKT': '🟠', 'Đã hoàn thành': '🟢', 'Đã báo nhận thẻ': '🟣', 'Đã nhận thẻ': '🩵', 'Từ chối': '⚪' };
+const ICON_TT = { 'Mới': '🔴', 'Đã tiếp nhận': '🔵', 'Đã chuyển BPKT': '🟠', 'Đã hoàn thành': '🟢', 'Đã báo nhận thẻ': '🟣', 'Đã nhận thẻ': '⚫', 'Từ chối': '⚪' };
 const nhanTT = tt => { tt = String(tt || 'Mới'); return (ICON_TT[tt] || '⚪') + ' ' + tt.toUpperCase(); };
 const MAU_TT = {
   'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đã chuyển BPKT': ['#fdf3e1', '#a8650a'],
-  'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã báo nhận thẻ': ['#ede4fb', '#6d28d9'], 'Đã nhận thẻ': ['#d5efec', '#0f766e'], 'Từ chối': ['#eeeeee', '#666666']
+  'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã báo nhận thẻ': ['#ede4fb', '#6d28d9'], 'Đã nhận thẻ': ['#b8bec7', '#1f2933'], 'Từ chối': ['#eeeeee', '#666666']
 };
 const MAU_THANH_TOAN = {
   '✓ Đã thu': ['#e3f4ea', '#1e7d4f'], '💸 Báo đã CK – cần đối soát': ['#c0392b', '#ffffff'],
