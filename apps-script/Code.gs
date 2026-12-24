@@ -437,7 +437,7 @@ function guiPhieu(d) {
   if (xe.length) lapViecGanXe();
   cache.put(kSpam, String(dem + 1), 3600);
 
-  baoTelegram('🆕 Phiếu đăng ký mới ' + ma + '\n' + toa + '-' + can + ' · ' + ten + ' (' + tuCach + ')\n' +
+  baoTelegram(nhanTT('Mới') + '\n🆕 Phiếu đăng ký mới ' + ma + '\n' + toa + '-' + can + ' · ' + ten + ' (' + tuCach + ')\n' +
     tt.map(t => '• ' + t).join('\n') + (phi ? '\nPhí dự kiến: ' + tien(phi) + ' · ' + httt : '') +
     (anh.length ? '\nẢnh: ' + anh.length : '') +
     (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(ma) : ''));
@@ -513,12 +513,12 @@ function nhacHangNgay() {
     const r = docDong(v), tt = String(r['Trạng thái'] || ''), d = ngay(r['Cập nhật lúc']) ?? ngay(r['Thời gian gửi']);
     const ten = r['Tòa'] + '-' + r['Căn'] + (r['Thẻ đã cấp'] ? ' · thẻ ' + r['Thẻ đã cấp'] : '');
     if (tt === 'Đã chuyển BPKT' && d !== null && d >= kepBPKT) ket.push([d, ten]);
-    if ((tt === 'Đã hoàn thành' || tt === 'Đã báo nhận thẻ') && d !== null && d >= choNhan) cho.push([d, ten + (tt === 'Đã báo nhận thẻ' ? ' (đã báo)' : ' (chưa báo)')]);
+    if ((tt === 'Đã hoàn thành' || tt === 'Đã báo nhận thẻ') && d !== null && d >= choNhan) cho.push([d, ICON_TT[tt] + ' ' + ten + (tt === 'Đã báo nhận thẻ' ? ' (đã báo)' : ' (chưa báo)')]);
   });
   if (!ket.length && !cho.length) return '';
   const ds = a => a.sort((x, y) => y[0] - x[0]).slice(0, 25).map(x => '• ' + x[1] + ' – ' + x[0] + ' ngày').join('\n') + (a.length > 25 ? '\n… và ' + (a.length - 25) + ' phiếu khác' : '');
   const tin = '⏰ Nhắc việc thẻ cư dân ' + Utilities.formatDate(homNay, TZ, 'dd/MM/yyyy') +
-    (ket.length ? '\n\n🔧 Đang chờ BP Kỹ thuật làm thẻ (' + ket.length + '):\n' + ds(ket) : '') +
+    (ket.length ? '\n\n' + nhanTT('Đã chuyển BPKT') + '\n🔧 Đang chờ BP Kỹ thuật làm thẻ (' + ket.length + '):\n' + ds(ket) : '') +
     (cho.length ? '\n\n🪪 Thẻ làm xong, quá ' + choNhan + ' ngày cư dân chưa nhận (' + cho.length + '):\n' + ds(cho) : '');
   baoTelegram(tin);
   return tin;
@@ -546,7 +546,7 @@ function baoDaCK(ma, sdt4, anh) {
   tinhLaiDong(p.dong);
   cache.put(k, '1', 300);
   const c = cauHinh();
-  baoTelegram('💸 Cư dân báo ĐÃ CHUYỂN KHOẢN ' + r['Mã phiếu'] + '\n' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Họ tên'] +
+  baoTelegram(nhanTT(r['Trạng thái']) + '\n💸 Cư dân báo ĐÃ CHUYỂN KHOẢN ' + r['Mã phiếu'] + '\n' + r['Tòa'] + '-' + r['Căn'] + ' · ' + r['Họ tên'] +
     '\nSố tiền: ' + tien(Number(r['Phí dự kiến']) || 0) + ' · nội dung: ' + r['Mã phiếu'] + (link ? '\nCó ảnh biên lai' : '') +
     '\n→ Đối soát tài khoản rồi ghi "Phí thực thu" trên trang quản lý.' +
     (c['Link trang quản lý'] ? '\n' + c['Link trang quản lý'] + '?ma=' + encodeURIComponent(r['Mã phiếu']) : ''));
@@ -629,6 +629,9 @@ function qlCapNhat(key, ma, u) {
  * Mỗi phiếu một dòng, tách cột theo việc ngay khi ghi: số thẻ, xe, gắn / đổi / ngừng / hủy, thanh toán.
  * Cột Tóm tắt và Chi tiết (JSON) để máy đọc, được ẩn đi. */
 
+/** Biểu tượng màu của từng trạng thái, cùng màu với ô Trạng thái trên Sheet; đặt đầu mỗi tin Telegram. */
+const ICON_TT = { 'Mới': '🔴', 'Đã tiếp nhận': '🔵', 'Đã chuyển BPKT': '🟠', 'Đã hoàn thành': '🟢', 'Đã báo nhận thẻ': '🟣', 'Đã nhận thẻ': '🩵', 'Từ chối': '⚪' };
+const nhanTT = tt => { tt = String(tt || 'Mới'); return (ICON_TT[tt] || '⚪') + ' ' + tt.toUpperCase(); };
 const MAU_TT = {
   'Mới': ['#fbeae8', '#c0392b'], 'Đã tiếp nhận': ['#dbe8f8', '#1a5fad'], 'Đã chuyển BPKT': ['#fdf3e1', '#a8650a'],
   'Đã hoàn thành': ['#e3f4ea', '#1e7d4f'], 'Đã báo nhận thẻ': ['#ede4fb', '#6d28d9'], 'Đã nhận thẻ': ['#d5efec', '#0f766e'], 'Từ chối': ['#eeeeee', '#666666']
@@ -1054,7 +1057,7 @@ function xongTheoKho(ma, nguoi) {
   const so = ds.map(i => String(k.o(i, 'Số thẻ'))).join(', ');
   sheet(SH.NK).appendRow([luc, ma, txt(nguoi), txt('Trạng thái: ' + tt + ' → ' + moi + ' (tích ô ở Kho thẻ: ' + so + ')')]);
   if (moi === 'Đã hoàn thành' && BUOC_TT.indexOf(tt) < BUOC_TT.indexOf(moi))
-    baoTelegram('✅ Làm xong thẻ ' + p.r['Tòa'] + '-' + p.r['Căn'] + ': ' + so + ' · phiếu ' + ma + '\nCSKH báo cư dân đến nhận thẻ.');
+    baoTelegram(nhanTT('Đã hoàn thành') + '\n✅ Làm xong thẻ ' + p.r['Tòa'] + '-' + p.r['Căn'] + ': ' + so + ' · phiếu ' + ma + '\nCSKH báo cư dân đến nhận thẻ.');
   return moi;
 }
 
@@ -1498,7 +1501,7 @@ function capThe(dong, nguoi) {
     sp.getRange(dong, COT_PHIEU.indexOf('Thẻ đã cấp') + 1).setValue(txt(theCap));
     if (!chu(r['Tên chủ nhà'], 60) && !tam) sp.getRange(dong, COT_PHIEU.indexOf('Tên chủ nhà') + 1).setValue(txt(ten));
     sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Tự cấp thẻ trống: ' + nk.join(', ') + (tam ? ' (tên tạm theo người đăng ký)' : ''))]);
-    baoTelegram('🪪 Cấp thẻ ' + toa + '-' + can + ' · phiếu ' + ma + '\n' + tg.join('\n') + '\nLý do: ' + lt.lyDo +
+    baoTelegram(nhanTT('Đã chuyển BPKT') + '\n🪪 Cấp thẻ ' + toa + '-' + can + ' · phiếu ' + ma + '\n' + tg.join('\n') + '\nLý do: ' + lt.lyDo +
       ' · người đăng ký: ' + chu(r['Họ tên'], 60) + (tam ? '\n⚠️ Tên tạm theo người đăng ký, chờ điền Tên chủ nhà' : '') +
       '\nBP Kỹ thuật cập nhật thẻ trên phần mềm.');
     return tam ? { theCap: theCap, canhBao: 'Đã cấp thẻ ' + theCap + ' theo tên người đăng ký vì căn ' + toa + '-' + can +
