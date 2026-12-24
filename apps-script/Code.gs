@@ -106,7 +106,7 @@ const TT_CAP_THE = ['Đã chuyển BPKT', 'Đã hoàn thành', 'Đã báo nhận
  *  W2 lấy thẻ của danh sách W3 có mã 10 số bắt đầu bằng 4. W3 lấy thẻ W3 còn trống, hết thì lấy của danh sách W4. Tòa không ghi ở đây: lấy danh sách của chính tòa. */
 const NGUON_THE = {
   W2: [{ ds: 'W3', dau10: '4' }],
-  W3: [{ ds: 'W3' }, { ds: 'W4' }]   // 24/12/2026: W3 hết thẻ, dùng thẻ trống của danh sách W4
+  W3: [{ ds: 'W4' }]   // 24/12/2026: W3 hết thẻ, dùng thẻ trống của danh sách W4
 };
 
 const MAC_DINH = {
