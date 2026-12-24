@@ -1019,6 +1019,8 @@ function xuLySuaKho(e) {
     s.getRange(r0 + j, cLuc).setValue(luc);
     if (cMa) { const m = maCan(x[c('Tòa') - 1], x[c('Căn') - 1]); if (String(x[cMa - 1] || '') !== m) s.getRange(r0 + j, cMa).setValue(txt(m)); }
     if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(luc);
+    if (String(x[c('Tình trạng') - 1]) === 'Đã cấp') O_TICH.forEach(([cot]) => { const k = c(cot); if (!k) return;   // cấp tay: hiện ô tích
+      const r = s.getRange(r0 + j, k); if (!daTich(x[k - 1])) r.setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setValue(false); });
   });
   if (doiXong) {
     const ma = v.map(x => String(x[c('Mã phiếu') - 1] || '').trim()).filter((m, i, a) => m && a.indexOf(m) === i);
@@ -1372,7 +1374,15 @@ function khoThe() {
     if (k === 'Căn' || k === 'Tòa') { const m = maCan(v[i][ci['Tòa']], v[i][ci['Căn']]); s.getRange(i + 2, ci[C_KHO_MACAN] + 1).setValue(txt(m)); v[i][ci[C_KHO_MACAN]] = m; }
     if (!daGhiLuc[i]) { daGhiLuc[i] = 1; const luc = new Date(); s.getRange(i + 2, ci[C_KHO_LUC] + 1).setValue(luc); v[i][ci[C_KHO_LUC]] = luc; }
   };
-  return { s: s, v: v, o: o, dat: dat };
+  /** Thẻ vừa cấp: bảo đảm 3 ô tích (Đã làm thẻ / Đã báo nhận thẻ / Đã nhận thẻ) hiện ra, chưa tích; Ngày cấp đúng dạng ngày. */
+  const hienTich = i => {
+    const hop = SpreadsheetApp.newDataValidation().requireCheckbox().build();
+    O_TICH.forEach(([cot]) => { const r = s.getRange(i + 2, ci[cot] + 1); r.setDataValidation(hop).setHorizontalAlignment('center');
+      if (!daTich(v[i][ci[cot]])) { r.setValue(false); v[i][ci[cot]] = false; } });
+    s.getRange(i + 2, ci['Ngày cấp'] + 1).setNumberFormat('dd/MM/yyyy');
+    s.getRange(i + 2, ci[C_KHO_LUC] + 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  };
+  return { s: s, v: v, o: o, dat: dat, hienTich: hienTich };
 }
 
 /** Tên chủ nhà của căn lấy từ thẻ cũ (số thẻ nhỏ nhất) trong Kho thẻ. Không có Kho hoặc căn chưa có thẻ thì trả ''. */
@@ -1474,7 +1484,7 @@ function capThe(dong, nguoi) {
       if (String(k.o(i, 'Tòa')).trim().toUpperCase() !== toa) k.dat(i, 'Tòa', toa);   // thẻ mượn danh sách tòa khác: ghi theo tòa của căn
       k.dat(i, 'Tình trạng', 'Đã cấp'); k.dat(i, 'Căn', txt(can)); k.dat(i, 'Tên chủ nhà', txt(ten));
       k.dat(i, 'Thẻ thứ', thu); k.dat(i, 'Tên trên danh sách', txt(tenDs)); k.dat(i, 'Chưa nhận thẻ', 'x');
-      k.dat(i, 'Ngày cấp', homNay); k.dat(i, 'Mã phiếu', ma); k.dat(i, 'Ghi chú', txt(gc));
+      k.dat(i, 'Ngày cấp', homNay); k.dat(i, 'Mã phiếu', ma); k.dat(i, 'Ghi chú', txt(gc)); k.hienTich(i);
       ds.push(soThe(i)); nk.push(soThe(i) + ' (' + tenDs + ')');
       const maThe = [k.o(i, 'Mã thẻ 8 số'), k.o(i, 'Mã thẻ 10 số')].map(x => String(x || '')).filter(Boolean).join(' / ');
       tg.push('• ' + soThe(i) + (maThe ? ' (mã ' + maThe + ')' : '') + ' – ' + tenDs);
