@@ -540,7 +540,7 @@ function baoDaCK(ma, sdt4, anh) {
       png ? 'image/png' : 'image/jpeg', r['Mã phiếu'] + '-bien-lai' + (png ? '.png' : '.jpg'))).getUrl();
   }
   s.getRange(p.dong, COT_PHIEU.indexOf('Hình thức thanh toán') + 1).setValue('Chuyển khoản');
-  s.getRange(p.dong, COT_PHIEU.indexOf('Báo đã chuyển khoản') + 1).setValue(bay);
+  s.getRange(p.dong, COT_PHIEU.indexOf('Báo đã chuyển khoản') + 1).setValue(ngayGhi(bay));
   if (link) s.getRange(p.dong, COT_PHIEU.indexOf('Ảnh biên lai') + 1).setValue(link);
   sheet(SH.NK).appendRow([bay, r['Mã phiếu'], 'Cư dân', 'Báo đã chuyển khoản' + (link ? ' (có ảnh biên lai)' : '')]);
   tinhLaiDong(p.dong);
@@ -850,7 +850,7 @@ function xuLySua(e) {
     if (!r['Mã phiếu']) return;
     const moi = String(r['Trạng thái'] || ''), cu = motO ? String(e.oldValue || '') : '';
     if (doiTT && TRANG_THAI.indexOf(moi) >= 0 && cu !== moi) {
-      sp.getRange(dong, cLuc).setValue(new Date());
+      sp.getRange(dong, cLuc).setValue(ngayGhi(new Date()));
       dongBoXe(r['Mã phiếu'], moi);
       sheet(SH.NK).appendRow([new Date(), r['Mã phiếu'], txt(nguoi), txt('Trạng thái: ' + (cu || '?') + ' → ' + moi + ' (sửa trên Sheet)')]);
     }
@@ -943,7 +943,7 @@ function suaMaPhieuTay() {
     const c = t => COT_PHIEU.indexOf(t) + 1;
     sp.getRange(dong, c('Mã phiếu')).setValue(ma);
     if (!String(r['Người xử lý'] || '')) sp.getRange(dong, c('Người xử lý')).setValue(txt(nhan));
-    if (!(r['Thời gian gửi'] instanceof Date)) sp.getRange(dong, c('Thời gian gửi')).setValue(new Date());
+    if (!(r['Thời gian gửi'] instanceof Date)) sp.getRange(dong, c('Thời gian gửi')).setValue(ngayGhi(new Date()));
     sp.getRange(dong, c('Thẻ đã cấp')).setValue(giu.length === cuaPhieu.length && giu.length ? txt(giu.join(', ')) : '');
     sheet(SH.NK).appendRow([new Date(), ma, 'Hệ thống', txt('Đổi chữ "' + nhan + '" ở cột Mã phiếu thành mã riêng' + (giu.length ? ', giữ thẻ ' + giu.join(', ') : ''))]);
     sua.push(dong);
@@ -1016,9 +1016,9 @@ function xuLySuaKho(e) {
   const v = s.getRange(r0, 1, r1 - r0 + 1, td.length).getValues(), luc = new Date();
   const cMa = c(C_KHO_MACAN);
   v.forEach((x, j) => {
-    s.getRange(r0 + j, cLuc).setValue(luc);
+    s.getRange(r0 + j, cLuc).setValue(ngayGhi(luc));
     if (cMa) { const m = maCan(x[c('Tòa') - 1], x[c('Căn') - 1]); if (String(x[cMa - 1] || '') !== m) s.getRange(r0 + j, cMa).setValue(txt(m)); }
-    if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(luc);
+    if (cNgay && !x[cNgay - 1] && String(x[c('Tình trạng') - 1]) === 'Đã cấp' && String(x[c('Căn') - 1] || '')) s.getRange(r0 + j, cNgay).setValue(ngayGhi(luc));
     if (String(x[c('Tình trạng') - 1]) === 'Đã cấp') O_TICH.forEach(([cot]) => { const k = c(cot); if (!k) return;   // cấp tay: hiện ô tích
       const r = s.getRange(r0 + j, k); if (!daTich(x[k - 1])) r.setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build()).setValue(false); });
   });
@@ -1045,7 +1045,7 @@ function xongTheoKho(ma, nguoi) {
   if (moi === tt) return '';
   const sp = sheet(SH.PHIEU), c = t => COT_PHIEU.indexOf(t) + 1, luc = new Date();
   sp.getRange(p.dong, c('Trạng thái')).setValue(moi);
-  sp.getRange(p.dong, c('Cập nhật lúc')).setValue(luc);
+  sp.getRange(p.dong, c('Cập nhật lúc')).setValue(ngayGhi(luc));
   dongBoXe(ma, moi);
   tinhLaiDong(p.dong);
   ds.forEach(i => { const x = String(k.o(i, 'Chưa nhận thẻ') || '').toLowerCase();
@@ -1323,7 +1323,7 @@ function hoanThanhTheoGanXe(ma, nguoi) {
   }
   const sp = sheet(SH.PHIEU), c = t => COT_PHIEU.indexOf(t) + 1, luc = new Date(), moi = 'Đã hoàn thành';
   sp.getRange(p.dong, c('Trạng thái')).setValue(moi);
-  sp.getRange(p.dong, c('Cập nhật lúc')).setValue(luc);
+  sp.getRange(p.dong, c('Cập nhật lúc')).setValue(ngayGhi(luc));
   dongBoXe(ma, moi);
   tinhLaiDong(p.dong);
   tichTheoTrangThai(ma, moi);
@@ -1357,6 +1357,10 @@ function lamDepXe() {
  * Phiếu "Từ chối" → thẻ chưa giao được trả về kho. Phiếu "Đã nhận thẻ" → bỏ dấu "Chưa nhận thẻ".
  * Cột Tên chủ nhà và Thẻ đã cấp chỉ BQLTN thấy, trang tra cứu của cư dân không trả về. */
 
+/** Ghi ngày giờ vào ô dưới dạng chữ "dd/MM/yyyy HH:mm:ss" (Sheet tự đổi thành ngày).
+ *  Lý do: khi Sheet đang bật bộ lọc, ô ở dòng bị lọc ẩn bỏ qua giá trị kiểu Date ghi bằng script (24/12/2026: thẻ 40250–40251 thiếu Ngày cấp). */
+function ngayGhi(x) { return Object.prototype.toString.call(x) === '[object Date]' ? Utilities.formatDate(x, TZ, 'dd/MM/yyyy HH:mm:ss') : x; }
+
 function khoThe() {
   const s = bangTinh().getSheetByName(SH.KHO);
   if (!s) throw new Error('Chưa có trang tính "Kho thẻ": nhập file Kho-the-W1-W4.xlsx vào Sheet trước.');
@@ -1370,9 +1374,9 @@ function khoThe() {
   const o = (i, k) => v[i][ci[k]];
   const daGhiLuc = {};
   const dat = (i, k, x) => {
-    s.getRange(i + 2, ci[k] + 1).setValue(x); v[i][ci[k]] = String(x).replace(/^'/, '');
+    s.getRange(i + 2, ci[k] + 1).setValue(ngayGhi(x)); v[i][ci[k]] = String(x).replace(/^'/, '');
     if (k === 'Căn' || k === 'Tòa') { const m = maCan(v[i][ci['Tòa']], v[i][ci['Căn']]); s.getRange(i + 2, ci[C_KHO_MACAN] + 1).setValue(txt(m)); v[i][ci[C_KHO_MACAN]] = m; }
-    if (!daGhiLuc[i]) { daGhiLuc[i] = 1; const luc = new Date(); s.getRange(i + 2, ci[C_KHO_LUC] + 1).setValue(luc); v[i][ci[C_KHO_LUC]] = luc; }
+    if (!daGhiLuc[i]) { daGhiLuc[i] = 1; const luc = new Date(); s.getRange(i + 2, ci[C_KHO_LUC] + 1).setValue(ngayGhi(luc)); v[i][ci[C_KHO_LUC]] = luc; }
   };
   /** Thẻ vừa cấp: bảo đảm 3 ô tích (Đã làm thẻ / Đã báo nhận thẻ / Đã nhận thẻ) hiện ra, chưa tích; Ngày cấp đúng dạng ngày. */
   const hienTich = i => {

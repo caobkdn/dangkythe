@@ -5,6 +5,8 @@ function cellIn(v) {
   if (typeof v === 'string') {
     if (v.startsWith("'")) return v.slice(1);
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);   // Sheets tự đổi chuỗi số thành số
+    const d = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)$/.exec(v);   // chuỗi ngày dd/MM/yyyy HH:mm:ss → ngày (locale vi)
+    if (d) return new Date(+d[3], +d[2] - 1, +d[1], +d[4], +d[5], +d[6]);
   }
   return v;
 }
@@ -94,7 +96,7 @@ function makeEnv() {
       formatDate(d, tz, f) {
         const x = new Date(d.getTime() + 7 * 3600e3);
         return f.replace('yyyy', x.getUTCFullYear()).replace('MM', pad(x.getUTCMonth() + 1)).replace('dd', pad(x.getUTCDate()))
-          .replace('HH', pad(x.getUTCHours())).replace('mm', pad(x.getUTCMinutes()));
+          .replace('HH', pad(x.getUTCHours())).replace('mm', pad(x.getUTCMinutes())).replace('ss', pad(x.getUTCSeconds()));
       },
       getUuid: () => 'abcdef123456-xyz',
       base64Decode: s => Buffer.from(s, 'base64'),
