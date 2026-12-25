@@ -600,18 +600,18 @@ t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong →
   e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
   const v = e._sheets['Việc gắn xe'];
   assert(v, 'có sheet Việc gắn xe');
-  const ds = v.rows.slice(1).filter(x => x[11] === r.data.ma);
-  assert.deepStrictEqual(ds.map(x => String(x[5])), ['10001', '10292']);
-  assert.strictEqual(ds[0][1], 'W1.1205'); assert.strictEqual(String(ds[0][4]), '75A-999.99');
-  assert.strictEqual(String(ds[1][7]), '0905770766', 'có mã thẻ 10 số');
-  const j = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10001');
+  const ds = v.rows.slice(1).filter(x => x[12] === r.data.ma);
+  assert.deepStrictEqual(ds.map(x => String(x[6])), ['10001', '10292']);
+  assert.strictEqual(ds[0][1], 'W1.1205'); assert.strictEqual(String(ds[0][5]), '75A-999.99');
+  assert.strictEqual(String(ds[1][8]), '0905770766', 'có mã thẻ 10 số');
+  const j = v.rows.findIndex(x => x[12] === r.data.ma && String(x[6]) === '10001');
   v.rows[j][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j + 1, 1, 'false'));
-  assert(v.rows.some(x => x[11] === r.data.ma && x[0] === true), 'tích một phần thì vẫn giữ');
-  const j2 = v.rows.findIndex(x => x[11] === r.data.ma && String(x[5]) === '10292');
+  assert(v.rows.some(x => x[12] === r.data.ma && x[0] === true), 'tích một phần thì vẫn giữ');
+  const j2 = v.rows.findIndex(x => x[12] === r.data.ma && String(x[6]) === '10292');
   v.rows[j2][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j2 + 1, 1, 'false'));
-  const xong = v.rows.filter(x => x[11] === r.data.ma);
+  const xong = v.rows.filter(x => x[12] === r.data.ma);
   assert.strictEqual(xong.length, 2, 'tích đủ thì dòng vẫn hiện (xám) trong 7 ngày');
-  assert(xong.every(x => x[0] === true && String(x[13]).length > 5), 'có giờ tích hợp');
+  assert(xong.every(x => x[0] === true && String(x[14]).length > 5), 'có giờ tích hợp');
   e.khiSuaSheet(suKien('Việc gắn xe', 2, 1, 'true'));   // không tích lại lần nữa
   assert.strictEqual(e._sheets['Nhật ký'].rows.filter(x => /Đã tích hợp xe 75A-999/.test(x[3])).length, 1);
   assert.strictEqual(sp.rows[i][c('Trạng thái')], 'Đã hoàn thành', 'tích đủ → phiếu tự sang Đã hoàn thành');
@@ -629,16 +629,16 @@ t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn v�
   const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
   sp.rows[i][c('Trạng thái')] = 'Đã tiếp nhận';
   e.khiSuaSheet(suKien('Phiếu', i + 1, c('Trạng thái') + 1, 'Mới'));
-  const v = e._sheets['Việc gắn xe'], ds = v.rows.slice(1).filter(x => x[11] === r.data.ma);
-  assert.deepStrictEqual(ds.map(x => x[2] + ':' + x[5] + ':' + x[4]).sort(), ['Hủy thẻ:10300:', 'Đăng ký gửi mới:10001:75A-2']);
-  const j = v.rows.findIndex(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
+  const v = e._sheets['Việc gắn xe'], ds = v.rows.slice(1).filter(x => x[12] === r.data.ma);
+  assert.deepStrictEqual(ds.map(x => x[3] + ':' + x[6] + ':' + x[5]).sort(), ['Hủy thẻ:10300:', 'Đăng ký gửi mới:10001:75A-2']);
+  const j = v.rows.findIndex(x => x[12] === r.data.ma && x[3] === 'Hủy thẻ');
   v.rows[j][0] = true; e.khiSuaSheet(suKien('Việc gắn xe', j + 1, 1, 'false'));
   assert(/Đã hủy trên phần mềm/.test(khoTheo(e, 10300)['Ghi chú']));
-  const jh = v.rows.findIndex(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
-  assert(jh > 0 && String(v.rows[jh][13]).length > 5, 'đã xong: còn hiện, có giờ');
+  const jh = v.rows.findIndex(x => x[12] === r.data.ma && x[3] === 'Hủy thẻ');
+  assert(jh > 0 && String(v.rows[jh][14]).length > 5, 'đã xong: còn hiện, có giờ');
   v.rows[jh][0] = false; e.khiSuaSheet(suKien('Việc gắn xe', jh + 1, 1, 'true'));   // bỏ tích → quay lại việc cần làm
-  const lai = v.rows.find(x => x[11] === r.data.ma && x[2] === 'Hủy thẻ');
-  assert(lai && lai[0] === false && !lai[13], 'bỏ tích thì quay lại danh sách chờ');
+  const lai = v.rows.find(x => x[12] === r.data.ma && x[3] === 'Hủy thẻ');
+  assert(lai && lai[0] === false && !lai[14], 'bỏ tích thì quay lại danh sách chờ');
 });
 
 t('số thẻ trong ô Gắn xe: không lấy nhầm số trong biển số', () => {
