@@ -78,6 +78,7 @@
   .btn{width:100%;border:0;background:linear-gradient(180deg,#2068bb,#1a5fad);box-shadow:0 2px 6px rgba(26,95,173,.25);color:#fff;font:inherit;font-weight:700;font-size:17px;padding:15px;border-radius:13px;cursor:pointer;margin-top:4px}
   .btn:disabled{opacity:.55}
   .btn.ghost{background:#fff;color:var(--g);border:1.5px solid var(--g);box-shadow:none}
+  #tang,#canSel{padding-left:10px;padding-right:26px;background-position:right 8px center}
   input.sai{border-color:var(--red)!important;background:var(--redl);color:var(--red)}
   .err{background:var(--redl);color:var(--red);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
   .priv{font-size:12.5px;color:var(--mu);margin:12px 2px}
@@ -158,12 +159,12 @@
           <label class="l first" for="toa">Tòa</label>
           <select id="toa"></select>
         </div>
-        <div id="tangBox" style="flex:1" class="hide">
+        <div id="tangBox" style="flex:1;min-width:0" class="hide">
           <label class="l first" for="tang">Tầng</label>
           <select id="tang"></select>
         </div>
-        <div id="canSelBox" style="flex:1.2" class="hide">
-          <label class="l first" for="canSel">Căn hộ</label>
+        <div id="canSelBox" style="flex:1;min-width:0" class="hide">
+          <label class="l first" for="canSel">Số căn</label>
           <select id="canSel"></select>
         </div>
         <div id="canGoBox" style="flex:1.3">
@@ -458,13 +459,13 @@ function napCan(){
   if (!coDs) return;
   const tangs = []; ds.forEach(c => { const t = tangCan(c); if (tangs.indexOf(t) < 0) tangs.push(t); });
   const cu = canDung(), tCu = cu ? tangCan(cu) : '';
-  $('tang').innerHTML = '<option value="">– Tầng –</option>' + tangs.map(t=>`<option value="${t}" ${t===tCu?'selected':''}>Tầng ${t}</option>`).join('');
+  $('tang').innerHTML = '<option value="">Chọn</option>' + tangs.map(t=>`<option value="${t}" ${t===tCu?'selected':''}>${t}</option>`).join('');
   napCanTang(cu);
 }
 function napCanTang(chon){
   const t = $('tang').value, ds = xepCan(B.can[S.toa] || []).filter(c => tangCan(c) === t);
   $('canSel').disabled = !t;
-  $('canSel').innerHTML = '<option value="">' + (t ? '– Căn –' : 'Chọn tầng trước') + '</option>' + ds.map(c=>`<option value="${c}" ${c===chon?'selected':''}>${soCan(c)}</option>`).join('');
+  $('canSel').innerHTML = '<option value="">' + (t ? 'Chọn' : '–') + '</option>' + ds.map(c=>`<option value="${c}" ${c===chon?'selected':''}>${soCan(c)}</option>`).join('');
   if (!chon) { $('can').value = ''; kiemCan(); }
 }
 function canChuan(){ const c = $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W0?\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); const m = /^(\d{1,2}|12[AB])(\d{2}[AB]?)$/.exec(c); return m ? (/^\d$/.test(m[1]) ? '0' + m[1] : m[1]) + m[2] : c; }
