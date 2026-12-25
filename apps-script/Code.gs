@@ -1366,10 +1366,13 @@ function lamDepXe() {
  * Cột Tên chủ nhà và Thẻ đã cấp chỉ BQLTN thấy, trang tra cứu của cư dân không trả về. */
 
 /** Số thẻ ghi trong một ô chữ: số 5–6 chữ số đứng riêng (không dính vào biển số như 75A-27396) và có trong Kho thẻ.
- *  25/12/2026: phiếu W3.3407 ghi "Thẻ 0607: 75A-27396" → trước đây lấy nhầm 27396 trong biển số làm số thẻ. */
+ *  25/12/2026: phiếu W3.3407 ghi "Thẻ 0607: 75A-27396" → trước đây lấy nhầm 27396 trong biển số làm số thẻ.
+ *  Mã kiểu cũ "W1.0062" (tòa + 4 số) cũng được đổi ra số thẻ 10062. */
 function soTheTrongO(nd, k) {
   const co = {}; k.v.forEach((x, i) => { co[String(k.o(i, 'Số thẻ')).replace(/\D/g, '')] = 1; });
-  return (String(nd || '').match(/(?<![-.\dA-Za-z])\d{5,6}(?![\d.])/g) || []).filter(n => co[n]);
+  const cu = (String(nd || '').match(/W[1-4]\.\d{4}\b/gi) || []).map(m => m[1] + m.slice(3));   // mã cũ "W1.0062" = thẻ số 10062
+  return cu.concat(String(nd || '').match(/(?<![-.\dA-Za-z])\d{5,6}(?![\d.])/g) || [])
+    .filter((n, i, a) => co[n] && a.indexOf(n) === i);
 }
 
 /** Ghi ngày giờ vào ô dưới dạng chữ "dd/MM/yyyy HH:mm:ss" (Sheet tự đổi thành ngày).

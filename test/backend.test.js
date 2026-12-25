@@ -645,6 +645,7 @@ t('số thẻ trong ô Gắn xe: không lấy nhầm số trong biển số', ()
   const e = moiKho(), k = e.khoThe();
   assert.strictEqual(JSON.stringify(e.soTheTrongO('Thẻ 0607: 75A-27396', k)), '[]');
   assert.strictEqual(JSON.stringify(e.soTheTrongO('10001: 75A1-123.45, thẻ 10300', k)), '["10001","10300"]');
+  assert.strictEqual(JSON.stringify(e.soTheTrongO('Thẻ W1.0001: XE ĐIỆN', k)), '["10001"]');
 });
 
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 hết thì lấy thẻ W4; từ chối trả về danh sách W3', () => {
