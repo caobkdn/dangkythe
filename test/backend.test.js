@@ -641,6 +641,12 @@ t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn v�
   assert(lai && lai[0] === false && !lai[13], 'bỏ tích thì quay lại danh sách chờ');
 });
 
+t('số thẻ trong ô Gắn xe: không lấy nhầm số trong biển số', () => {
+  const e = moiKho(), k = e.khoThe();
+  assert.strictEqual(JSON.stringify(e.soTheTrongO('Thẻ 0607: 75A-27396', k)), '[]');
+  assert.strictEqual(JSON.stringify(e.soTheTrongO('10001: 75A1-123.45, thẻ 10300', k)), '["10001","10300"]');
+});
+
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 hết thì lấy thẻ W4; từ chối trả về danh sách W3', () => {
   const e = moiKho(), key = e._props.ADMIN_KEY, k = e._sheets['Kho thẻ'];
   k.rows.push(dongKho({ 'Tòa': 'W3', 'Số thẻ': 30698, 'Tình trạng': 'Trống', 'Mã thẻ 10 số': '0202417812' }),

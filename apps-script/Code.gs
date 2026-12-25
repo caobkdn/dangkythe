@@ -964,8 +964,8 @@ function ganXeKho(r, nguoi) {
   if (!nd || !bangTinh().getSheetByName(SH.KHO)) return [];
   const k = khoThe(), xong = [];
   const toa = String(r['Tòa'] || '').trim().toUpperCase(), can = chuanCan(r['Căn']);
-  // thẻ nào: số thẻ ghi trong ô → không có thì thẻ đã cấp của phiếu → không có thì thẻ duy nhất của căn
-  let so = (nd.match(/\d{5,6}/g) || []);
+  // thẻ nào: số thẻ ghi trong ô (có trong Kho) → không có thì thẻ đã cấp của phiếu → không có thì thẻ duy nhất của căn
+  let so = soTheTrongO(nd, k);
   if (!so.length) so = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
   if (!so.length) {
     const cua = k.v.map((x, i) => i).filter(i => String(k.o(i, 'Tòa')).trim().toUpperCase() === toa &&
@@ -1291,8 +1291,12 @@ function tichGanXe(e) {
       xe.forEach((x, j) => { if (khoaXe(x) === key && !String(x[cT - 1] || '')) sx.getRange(j + 2, cT).setValue(txt(luc)); });
       const d = nhom[key][0], bien = String(d[4]).trim(), viec = String(d[2]);
       if (k && (bien || viec === 'Hủy thẻ')) nhom[key].forEach(x => {
-        const i = k.v.findIndex((y, j) => String(k.o(j, 'Số thẻ')) === String(x[5]));
-        if (i < 0) return;
+        let ds = [k.v.findIndex((y, j) => String(k.o(j, 'Số thẻ')) === String(x[5]))].filter(i => i >= 0);
+        if (!ds.length && viec !== 'Hủy thẻ') {   // thẻ cư dân ghi không có trong Kho (vd "0607") → gắn vào thẻ vừa cấp của phiếu
+          const p = timPhieu(String(x[V_MA])), cap = p ? String(p.r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [] : [];
+          ds = k.v.map((y, j) => j).filter(j => cap.indexOf(String(k.o(j, 'Số thẻ'))) >= 0);
+        }
+        ds.forEach(i => {
         const cu = String(k.o(i, 'Biển số xe') || '');
         if (viec === 'Hủy thẻ') {
           const gc = String(k.o(i, 'Ghi chú') || '');
@@ -1303,6 +1307,7 @@ function tichGanXe(e) {
         } else if (viec !== 'Thay đổi thông tin' && cu.replace(/\W/g, '').toUpperCase().indexOf(bien.replace(/\W/g, '').toUpperCase()) < 0) {
           k.dat(i, 'Biển số xe', txt(cu ? cu + ', ' + bien : bien));
         }
+        });
       });
       xongPhieu[d[11]] = 1;
       sheet(SH.NK).appendRow([new Date(), d[11], txt(nguoi), txt(viec === 'Hủy thẻ' ? 'Đã hủy trên phần mềm thẻ ' + nhom[key].map(x => x[5]).join(', ') : 'Đã tích hợp xe ' + bien + ' (' + viec + ') vào thẻ ' + nhom[key].map(x => x[5]).join(', '))]);
@@ -1359,6 +1364,13 @@ function lamDepXe() {
  * ghi căn, tên chủ nhà, tên trên danh sách (Tên, Tên 1, Tên 2… theo số thẻ căn đã có) và mã phiếu.
  * Phiếu "Từ chối" → thẻ chưa giao được trả về kho. Phiếu "Đã nhận thẻ" → bỏ dấu "Chưa nhận thẻ".
  * Cột Tên chủ nhà và Thẻ đã cấp chỉ BQLTN thấy, trang tra cứu của cư dân không trả về. */
+
+/** Số thẻ ghi trong một ô chữ: số 5–6 chữ số đứng riêng (không dính vào biển số như 75A-27396) và có trong Kho thẻ.
+ *  25/12/2026: phiếu W3.3407 ghi "Thẻ 0607: 75A-27396" → trước đây lấy nhầm 27396 trong biển số làm số thẻ. */
+function soTheTrongO(nd, k) {
+  const co = {}; k.v.forEach((x, i) => { co[String(k.o(i, 'Số thẻ')).replace(/\D/g, '')] = 1; });
+  return (String(nd || '').match(/(?<![-.\dA-Za-z])\d{5,6}(?![\d.])/g) || []).filter(n => co[n]);
+}
 
 /** Ghi ngày giờ vào ô dưới dạng chữ "dd/MM/yyyy HH:mm:ss" (Sheet tự đổi thành ngày).
  *  Lý do: khi Sheet đang bật bộ lọc, ô ở dòng bị lọc ẩn bỏ qua giá trị kiểu Date ghi bằng script (24/12/2026: thẻ 40250–40251 thiếu Ngày cấp). */
