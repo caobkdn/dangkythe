@@ -442,16 +442,18 @@ function init(){
 }
 
 /* ---------------- căn hộ ---------------- */
-/* Tầng của căn: 0602 → 06, 12A03 → 12A, 0412A → 04. Xếp tầng 01 … 12, 12A, 12B, 13 … 15; trong tầng xếp theo số căn. */
-function tangCan(c){ return c.slice(0, c.length - 2 - (/^\d{4}[AB]$/.test(c) ? 1 : 0)); }
+/* Mã căn = tầng + số căn (theo tên công tơ nước): 0602 → tầng 06 căn 02; 12A03 → 12A/03; 0412A → 04/12A; 12A12B → 12A/12B.
+   Tầng: 01 … 12, 12A, 12B, 14, 15. Số căn: 01 … 12, 12A, 12B, 15. */
+function soCan(c){ return /[AB]$/.test(c) ? c.slice(-3) : c.slice(-2); }
+function tangCan(c){ return c.slice(0, c.length - soCan(c).length); }
 function soTang(t){ return parseInt(t, 10) + (/A$/.test(t) ? 0.1 : /B$/.test(t) ? 0.2 : 0); }
-function xepCan(ds){ return ds.slice().sort((a, b) => soTang(tangCan(a)) - soTang(tangCan(b)) || a.slice(tangCan(a).length).localeCompare(b.slice(tangCan(b).length), 'vi', {numeric:true})); }
+function xepCan(ds){ return ds.slice().sort((a, b) => soTang(tangCan(a)) - soTang(tangCan(b)) || soTang(soCan(a)) - soTang(soCan(b))); }
 function napCan(){
   const ds = xepCan(B.can[S.toa] || []), coDs = ds.length > 0;
   $('dsCan').innerHTML = ds.map(c=>`<option value="${c}">`).join('');
   ['tangBox','canSelBox'].forEach(id => $(id).classList.toggle('hide', !coDs));
   $('canGoBox').classList.toggle('hide', coDs);
-  $('canHint').innerHTML = coDs ? 'Chọn tầng rồi chọn căn theo biển số trên cửa. Ví dụ căn W1.12.05 → tầng <b>12</b>, căn <b>1205</b>.'
+  $('canHint').innerHTML = coDs ? 'Chọn tầng rồi chọn số căn theo biển trên cửa. Ví dụ căn W1.12A.05 → tầng <b>12A</b>, căn <b>05</b>.'
     : 'Ghi tầng + số căn theo biển trên cửa. Ví dụ căn W1.12.05 → ghi <b>1205</b>; căn W1.01.02 → ghi <b>0102</b> hoặc <b>102</b>.';
   if (!coDs) return;
   const tangs = []; ds.forEach(c => { const t = tangCan(c); if (tangs.indexOf(t) < 0) tangs.push(t); });
@@ -462,7 +464,7 @@ function napCan(){
 function napCanTang(chon){
   const t = $('tang').value, ds = xepCan(B.can[S.toa] || []).filter(c => tangCan(c) === t);
   $('canSel').disabled = !t;
-  $('canSel').innerHTML = '<option value="">' + (t ? '– Căn –' : 'Chọn tầng trước') + '</option>' + ds.map(c=>`<option value="${c}" ${c===chon?'selected':''}>${c}</option>`).join('');
+  $('canSel').innerHTML = '<option value="">' + (t ? '– Căn –' : 'Chọn tầng trước') + '</option>' + ds.map(c=>`<option value="${c}" ${c===chon?'selected':''}>${soCan(c)}</option>`).join('');
   if (!chon) { $('can').value = ''; kiemCan(); }
 }
 function canChuan(){ const c = $('can').value.toUpperCase().replace(/\s/g,'').replace(/^W0?\d[-.]?/,'').replace(/[^0-9A-Z]/g,''); const m = /^(\d{1,2}|12[AB])(\d{2}[AB]?)$/.exec(c); return m ? (/^\d$/.test(m[1]) ? '0' + m[1] : m[1]) + m[2] : c; }
