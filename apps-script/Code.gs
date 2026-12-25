@@ -230,14 +230,21 @@ function dsCan() {
   const cache = CacheService.getScriptCache(), c = cache.get('dscan');
   if (c) return JSON.parse(c);
   const out = {};
-  const s = bangTinh().getSheetByName(SH.CAN);
-  if (s && s.getLastRow() > 1) {
-    s.getRange(2, 1, s.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
-      const t = String(r[0]).trim().toUpperCase(), can = chuanCan(r[1]);
-      if (t && can) (out[t] = out[t] || []).push(can);
+  const them = (t, can) => { t = String(t || '').trim().toUpperCase(); if (/^W[1-4]$/.test(t) && canHopLe(can) && (out[t] = out[t] || []).indexOf(can) < 0) out[t].push(can); };
+  const ss = bangTinh(), s = ss.getSheetByName(SH.CAN);
+  if (s && s.getLastRow() > 1)   // danh sách thêm tay (căn mới chưa có thẻ nào)
+    s.getRange(2, 1, s.getLastRow() - 1, 2).getDisplayValues().forEach(r => them(r[0], chuanCan(r[1])));
+  const sk = ss.getSheetByName(SH.KHO);   // căn đã có thẻ trong Kho thẻ: cột Tòa + Căn và cột Mã căn (W1.0312)
+  if (sk && sk.getLastRow() > 1) {
+    const td = sk.getRange(1, 1, 1, sk.getLastColumn()).getValues()[0].map(tenCotKho);
+    const cT = td.indexOf('Tòa'), cC = td.indexOf('Căn'), cM = td.indexOf(C_KHO_MACAN);
+    sk.getRange(2, 1, sk.getLastRow() - 1, td.length).getDisplayValues().forEach(r => {
+      if (cT >= 0 && cC >= 0) them(r[cT], chuanCan(r[cC]));
+      const m = cM >= 0 && /^(W[1-4])[.\-](.+)$/i.exec(String(r[cM]).trim());
+      if (m) them(m[1], chuanCan(m[2]));
     });
   }
-  cache.put('dscan', JSON.stringify(out), 300);
+  try { cache.put('dscan', JSON.stringify(out), 600); } catch (e) { /* quá lớn: bỏ qua bộ nhớ đệm */ }
   return out;
 }
 
@@ -849,8 +856,10 @@ function xuLySua(e) {
   v.forEach((row, i) => {
     let r = docDong(row);
     const dong = r0 + i;
+    const canCu = motO && trong('Căn') ? chuanCan(e.oldValue) : '';
     if (doiTay || doiTT) r = boSungPhieuTay(sp, dong, r);
     if (!r['Mã phiếu']) return;
+    if (canCu && canCu !== chuanCan(r['Căn'])) ghiSuaCan(sp, dong, r, canCu, nguoi);
     const moi = String(r['Trạng thái'] || ''), cu = motO ? String(e.oldValue || '') : '';
     if (doiTT && TRANG_THAI.indexOf(moi) >= 0 && cu !== moi) {
       sp.getRange(dong, cLuc).setValue(ngayGhi(new Date()));
@@ -867,6 +876,20 @@ function xuLySua(e) {
   });
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
   if (doiTT || doiGan || doiTay || trong('Thẻ đã cấp')) lapViecGanXe();
+}
+
+/** Sửa Căn trên sheet Phiếu: giữ Mã phiếu (cư dân đã dùng để tra cứu), ghi chú căn cũ → mới, Kho thẻ theo căn mới. */
+function ghiSuaCan(sp, dong, r, canCu, nguoi) {
+  const moi = chuanCan(r['Căn']), ma = String(r['Mã phiếu']), cG = COT_PHIEU.indexOf('Ghi chú nội bộ') + 1;
+  const dongGhi = 'Căn đã sửa: ' + canCu + ' → ' + moi + ' (' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ')';
+  const gc = String(r['Ghi chú nội bộ'] || '');
+  sp.getRange(dong, cG).setValue(txt(gc ? gc + '\n' + dongGhi : dongGhi));
+  sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi), txt(dongGhi)]);
+  if (!String(r['Thẻ đã cấp'] || '') || !bangTinh().getSheetByName(SH.KHO)) return;
+  const k = khoThe();
+  k.v.forEach((x, i) => { if (String(k.o(i, 'Mã phiếu')) === ma && chuanCan(k.o(i, 'Căn')) === canCu) k.dat(i, 'Căn', txt(moi)); });
+  CacheService.getScriptCache().removeAll(['dscan', 'thecan_' + String(r['Tòa']).trim().toUpperCase() + '_' + canCu,
+    'thecan_' + String(r['Tòa']).trim().toUpperCase() + '_' + moi]);
 }
 
 /** Chạy tay: điền bù theo dữ liệu hiện có. Phiếu cũ chưa có Tên chủ nhà → lấy từ Kho thẻ.

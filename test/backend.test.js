@@ -320,6 +320,7 @@ function moiKho() {
     dongKho({ 'Tòa': 'W1', 'Số thẻ': 10597, 'Tình trạng': 'Không dùng' }),
     dongKho({ 'Tòa': 'W1', 'Số thẻ': 10599, 'Tình trạng': 'Trống' })];
   e._sheets['Kho thẻ'] = k;
+  [['W1', '0201'], ['W1', '0205'], ['W1', '12A03'], ['W2', '0501'], ['W3', '0501']].forEach(r => e._sheets['Căn hộ'].appendRow(r));   // căn mới chưa có thẻ
   return e;
 }
 const phieuThe = (e, can, so, tuCach) => post(e, 'guiPhieu', [{ toa: 'W1', can: can, ten: 'Nguyễn Thị Thuê', sdt: '0905333444', tuCach: tuCach || 'Người thuê',
@@ -646,6 +647,20 @@ t('số thẻ trong ô Gắn xe: không lấy nhầm số trong biển số', ()
   assert.strictEqual(JSON.stringify(e.soTheTrongO('Thẻ 0607: 75A-27396', k)), '[]');
   assert.strictEqual(JSON.stringify(e.soTheTrongO('10001: 75A1-123.45, thẻ 10300', k)), '["10001","10300"]');
   assert.strictEqual(JSON.stringify(e.soTheTrongO('Thẻ W1.0001: XE ĐIỆN', k)), '["10001"]');
+});
+
+t('căn đối chiếu Kho thẻ: căn không có trong Kho và Căn hộ thì không cho gửi; sửa Căn trên Phiếu ghi chú căn cũ', () => {
+  const e = moiKho();
+  const b = post(e, 'boot', []).data.can;
+  assert(b.W1.indexOf('1205') >= 0 && b.W1.indexOf('0201') >= 0, JSON.stringify(b));
+  const r = phieuThe(e, '1206', 1);
+  assert(!r.ok && /Không có căn 1206/.test(r.error), JSON.stringify(r));
+  const ok = phieuThe(e, '1205', 1); assert(ok.ok, JSON.stringify(ok));
+  const sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(x => x[0] === ok.data.ma), c = h.indexOf('Căn');
+  sp.rows[i][c] = '0201';
+  e.khiSuaSheet(suKien('Phiếu', i + 1, c + 1, '1205'));
+  assert(/Căn đã sửa: 1205 → 0201/.test(sp.rows[i][h.indexOf('Ghi chú nội bộ')]), sp.rows[i][h.indexOf('Ghi chú nội bộ')]);
+  assert.strictEqual(sp.rows[i][0], ok.data.ma);
 });
 
 t('W2 lấy thẻ trống danh sách W3 có mã 10 số đầu 4; W3 hết thì lấy thẻ W4; từ chối trả về danh sách W3', () => {

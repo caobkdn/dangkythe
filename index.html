@@ -78,6 +78,7 @@
   .btn{width:100%;border:0;background:linear-gradient(180deg,#2068bb,#1a5fad);box-shadow:0 2px 6px rgba(26,95,173,.25);color:#fff;font:inherit;font-weight:700;font-size:17px;padding:15px;border-radius:13px;cursor:pointer;margin-top:4px}
   .btn:disabled{opacity:.55}
   .btn.ghost{background:#fff;color:var(--g);border:1.5px solid var(--g);box-shadow:none}
+  input.sai{border-color:var(--red)!important;background:var(--redl);color:var(--red)}
   .err{background:var(--redl);color:var(--red);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
   .priv{font-size:12.5px;color:var(--mu);margin:12px 2px}
   .hide{display:none!important}
@@ -491,10 +492,11 @@ function veXeThe(){
 function kiemCan(){
   napThe();
   const raw = $('can').value.trim();
-  if (!raw) return st('stCan');
+  if (!raw) { $('can').classList.remove('sai'); return st('stCan'); }
   if (!S.toa) return st('stCan','warn','Vui lòng chọn tòa.');
   const c = canDung();
-  c ? st('stCan','ok','✓ Căn ' + S.toa + '-' + c) : st('stCan','bad', raw.length >= 3 ? 'Không có căn này trong tòa ' + S.toa + '.' : '');
+  $('can').classList.toggle('sai', !c && raw.length >= 3);
+  c ? st('stCan','ok','✓ Căn ' + S.toa + '-' + c) : st('stCan','bad', raw.length >= 3 ? 'Không có căn ' + canChuan() + ' trong tòa ' + S.toa + '. Vui lòng kiểm tra lại số căn.' : '');
 }
 
 /* ---------------- việc cần làm ---------------- */
@@ -648,7 +650,7 @@ function gui(){
   const ten = $('ten').value.trim(), sdt = sdtChuan($('sdt').value);
   let m = '';
   if (!S.toa) m = 'Vui lòng chọn tòa.';
-  else if (!canDung()) m = 'Vui lòng nhập đúng số căn hộ (ví dụ 1205).';
+  else if (!canDung()) { m = 'Số căn ' + S.toa + '-' + canChuan() + ' không có trong danh sách căn hộ. Vui lòng kiểm tra lại.'; $('can').classList.add('sai'); }
   else if (ten.length < 4) m = 'Vui lòng nhập họ và tên đầy đủ.';
   else if (!sdt) m = 'Số điện thoại chưa đúng (10 số, ví dụ 0905123456).';
   else if (!S.tc) m = 'Vui lòng chọn: anh/chị là chủ sở hữu, người được ủy quyền, người thuê hay khác.';
