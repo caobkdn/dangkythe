@@ -798,18 +798,23 @@ function khiDoiSheet(e) {
   catch (err) { Logger.log('Lỗi đối chiếu Kho thẻ: ' + err); }
 }
 
+/** Ghi hết thay đổi xuống Sheet rồi mới nhả khóa, để lượt chạy đang chờ khóa đọc được dữ liệu mới. */
+function nhaKhoa(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+
 /** Thẻ Đã cấp, chưa giao (Chưa nhận thẻ = x) mà phiếu đã bị xóa khỏi sheet Phiếu, hoặc số thẻ đã bị xóa khỏi
  *  cột Thẻ đã cấp của phiếu: trả về Trống. Thẻ cư dân đã nhận thì giữ nguyên (thẻ đang được dùng). */
 function donKho(nguoi) {
   if (!bangTinh().getSheetByName(SH.KHO)) return [];
-  const sp = sheet(SH.PHIEU), n = sp.getLastRow(), the = {};
-  if (n >= 2) sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
-    const r = docDong(v); if (r['Mã phiếu']) the[String(r['Mã phiếu'])] = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
-  });
+  const the = {}, tra = {};
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
-  const tra = {};
   try {
+    // Đọc Phiếu SAU khi giữ khóa: nếu capThe đang ghi dở mà đọc trước thì phiếu chưa có số thẻ, thẻ vừa cấp bị trả nhầm về Trống
+    //.
+    const sp = sheet(SH.PHIEU), n = sp.getLastRow();
+    if (n >= 2) sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
+      const r = docDong(v); if (r['Mã phiếu']) the[String(r['Mã phiếu'])] = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
+    });
     const k = khoThe();
     k.v.forEach((x, i) => {
       const ma = String(k.o(i, 'Mã phiếu') || ''), so = String(k.o(i, 'Số thẻ')).replace(/\D/g, '');
@@ -818,7 +823,7 @@ function donKho(nguoi) {
       traMotThe(k, i, ma);
       (tra[ma] = tra[ma] || []).push(so);
     });
-  } finally { lock.releaseLock(); }
+  } finally { nhaKhoa(lock); }
   Object.keys(tra).forEach(ma => sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'),
     txt((the[ma] ? 'Xóa số thẻ trên phiếu' : 'Phiếu bị xóa') + ', trả thẻ về kho: ' + tra[ma].join(', '))]));
   if (Object.keys(tra).length) CacheService.getScriptCache().remove('thecan_');
@@ -848,7 +853,8 @@ function xuLySua(e) {
   const doiTT = trong('Trạng thái'), doiChu = trong('Tên chủ nhà');
   const doiGan = trong('Gắn xe vào thẻ');
   const doiTay = ['Mã phiếu', 'Tòa', 'Căn', 'Họ tên', 'Tư cách', 'Số thẻ', 'Lý do làm thẻ'].some(trong);   // phiếu nhập tay trên Sheet
-  if (!doiTT && !doiChu && !doiTay && !doiGan && !trong('Thẻ đã cấp') && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
+  const doiMaCan = trong('Mã căn') && !trong('Tòa') && !trong('Căn');   // cột Mã căn là ô người được chia sẻ được sửa
+  if (!doiTT && !doiChu && !doiTay && !doiGan && !doiMaCan && !trong('Thẻ đã cấp') && !trong('Phí thực thu') && !trong('Hình thức thanh toán') && !trong('Phí dự kiến') && !trong('Báo đã chuyển khoản')) return;
   const nguoi = (e.user && e.user.getEmail && e.user.getEmail()) || 'Sửa trên Google Sheet';
   const motO = e.range.getNumRows() === 1 && c0 === c1;
   const sp = sheet(SH.PHIEU), cLuc = COT_PHIEU.indexOf('Cập nhật lúc') + 1;
@@ -857,6 +863,7 @@ function xuLySua(e) {
     let r = docDong(row);
     const dong = r0 + i;
     const canCu = motO && trong('Căn') ? chuanCan(e.oldValue) : '';
+    if (doiMaCan) r = suaTheoMaCan(sp, dong, r, nguoi);
     if (doiTay || doiTT) r = boSungPhieuTay(sp, dong, r);
     if (!r['Mã phiếu']) return;
     if (canCu && canCu !== chuanCan(r['Căn'])) ghiSuaCan(sp, dong, r, canCu, nguoi);
@@ -875,16 +882,52 @@ function xuLySua(e) {
     }
   });
   if (trong('Mã phiếu') || trong('Thẻ đã cấp')) donKho(nguoi);
-  if (doiTT || doiGan || doiTay || trong('Thẻ đã cấp')) lapViecGanXe();
+  if (doiTT || doiGan || doiTay || doiMaCan || trong('Thẻ đã cấp')) lapViecGanXe();
+}
+
+/** Sửa ô Mã căn (W4.0506, hoặc chỉ 0506) trên sheet Phiếu: Tòa, Căn, sheet Xe, Kho thẻ đổi theo.
+ *  Mã sai, căn không có trong danh sách, hoặc đổi sang tòa khác khi phiếu đã cấp thẻ: trả ô về mã cũ, ghi lý do vào ghi chú của ô. */
+function suaTheoMaCan(sp, dong, r, nguoi) {
+  const ma = String(r['Mã phiếu'] || '');
+  if (!ma) return r;   // dòng trống: không tạo phiếu từ cột Mã căn
+  const c = t => COT_PHIEU.indexOf(t) + 1, oMa = sp.getRange(dong, c('Mã căn'));
+  const toaCu = String(r['Tòa'] || '').trim().toUpperCase(), canCu = chuanCan(r['Căn']), maCu = maCan(toaCu, canCu);
+  const nhap = String(r['Mã căn'] || '').trim();
+  const m = /^(W[1-4])[.\-\s]*(.+)$/i.exec(nhap), toa = m ? m[1].toUpperCase() : toaCu, can = chuanCan(m ? m[2] : nhap);
+  if (toa === toaCu && can === canCu) { if (nhap !== maCu) oMa.setValue(txt(maCu)); oMa.setNote(''); r['Mã căn'] = maCu; return r; }
+  let loi = '';
+  if (!nhap) loi = 'Không để trống Mã căn.';
+  else if (!canHopLe(can) || (dsCan()[toa] || []).indexOf(can) < 0) loi = 'Không có căn "' + chu(nhap, 30) + '". Ghi dạng W4.0506.';
+  else if (toa !== toaCu && String(r['Thẻ đã cấp'] || '')) loi = 'Phiếu đã cấp thẻ của tòa ' + toaCu + ', chưa đổi sang ' + maCan(toa, can) +
+    '. Chuyển Trạng thái sang Từ chối để trả thẻ, sửa Mã căn, rồi chọn lại Trạng thái.';
+  if (loi) {
+    oMa.setValue(txt(maCu)); oMa.setNote(loi); r['Mã căn'] = maCu;
+    sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi), txt('Không đổi Mã căn: ' + loi)]);
+    return r;
+  }
+  // Tên chủ nhà tự điền theo căn cũ, chưa cấp thẻ: lấy lại theo căn mới để không cấp thẻ sai tên
+  const tenCu = String(r['Tên chủ nhà'] || '');
+  if (!String(r['Thẻ đã cấp'] || '') && tenCu && tenCu === tenChuTuKho(toaCu, canCu)) {
+    r['Tên chủ nhà'] = tenChuTuKho(toa, can); sp.getRange(dong, c('Tên chủ nhà')).setValue(txt(r['Tên chủ nhà']));
+  }
+  sp.getRange(dong, c('Tòa')).setValue(toa); r['Tòa'] = toa;
+  sp.getRange(dong, c('Căn')).setNumberFormat('@').setValue(txt(can)); r['Căn'] = can;
+  r['Mã căn'] = maCan(toa, can); oMa.setValue(txt(r['Mã căn'])); oMa.setNote('');
+  ghiSuaCan(sp, dong, r, canCu, nguoi, toaCu);
+  return r;
 }
 
 /** Sửa Căn trên sheet Phiếu: giữ Mã phiếu (cư dân đã dùng để tra cứu), ghi chú căn cũ → mới, Kho thẻ theo căn mới. */
-function ghiSuaCan(sp, dong, r, canCu, nguoi) {
+function ghiSuaCan(sp, dong, r, canCu, nguoi, toaCu) {
   const moi = chuanCan(r['Căn']), ma = String(r['Mã phiếu']), cG = COT_PHIEU.indexOf('Ghi chú nội bộ') + 1;
-  const dongGhi = 'Căn đã sửa: ' + canCu + ' → ' + moi + ' (' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ')';
+  const toa = String(r['Tòa'] || '').trim().toUpperCase(), khacToa = toaCu && toaCu !== toa;
+  const dongGhi = 'Căn đã sửa: ' + (khacToa ? maCan(toaCu, canCu) + ' → ' + maCan(toa, moi) : canCu + ' → ' + moi) + ' (' + Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm') + ')';
   const gc = String(r['Ghi chú nội bộ'] || '');
   sp.getRange(dong, cG).setValue(txt(gc ? gc + '\n' + dongGhi : dongGhi));
   sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi), txt(dongGhi)]);
+  const sx = sheet(SH.XE), nx = sx.getLastRow() - 1;   // sheet Xe (nguồn của Việc gắn xe) theo căn mới
+  if (nx > 0) sx.getRange(2, 1, nx, 1).getValues().forEach((x, i) => { if (String(x[0]) !== ma) return;
+    sx.getRange(i + 2, COT_XE.indexOf('Tòa') + 1).setValue(toa); sx.getRange(i + 2, COT_XE.indexOf('Căn') + 1).setNumberFormat('@').setValue(txt(moi)); });
   if (!String(r['Thẻ đã cấp'] || '') || !bangTinh().getSheetByName(SH.KHO)) return;
   const k = khoThe();
   k.v.forEach((x, i) => { if (String(k.o(i, 'Mã phiếu')) === ma && chuanCan(k.o(i, 'Căn')) === canCu) k.dat(i, 'Căn', txt(moi)); });
@@ -1563,7 +1606,7 @@ function capThe(dong, nguoi) {
       '\nBP Kỹ thuật cập nhật thẻ trên phần mềm.');
     return tam ? { theCap: theCap, canhBao: 'Đã cấp thẻ ' + theCap + ' theo tên người đăng ký vì căn ' + toa + '-' + can +
       ' chưa có tên chủ nhà. Điền "Tên chủ nhà" rồi lưu lại để đổi tên trong Kho thẻ.' } : { theCap: theCap };
-  } finally { lock.releaseLock(); }
+  } finally { nhaKhoa(lock); }
 }
 
 /** Phiếu bị từ chối: trả các thẻ chưa giao về kho (Trống), xóa số thẻ đã cấp trên phiếu. */
@@ -1582,7 +1625,7 @@ function traThe(r, nguoi) {
     const sp = sheet(SH.PHIEU), p = timPhieu(ma);
     if (p) sp.getRange(p.dong, COT_PHIEU.indexOf('Thẻ đã cấp') + 1).setValue('');
     if (tra.length) sheet(SH.NK).appendRow([new Date(), ma, txt(nguoi || 'Hệ thống'), txt('Phiếu từ chối, trả thẻ về kho: ' + tra.join(', '))]);
-  } finally { lock.releaseLock(); }
+  } finally { nhaKhoa(lock); }
 }
 
 /** Phiếu "Đã nhận thẻ": bỏ dấu "Chưa nhận thẻ" ở các thẻ của phiếu. */

@@ -718,4 +718,45 @@ t('chuẩn hóa căn: 212A → 0212A, 12A12B, W030912 → 0912', () => {
   assert(env.canHopLe('0212A') && env.canHopLe('1205') && !env.canHopLe('212A'));
 });
 
+t('donKho chờ khóa trong lúc capThe đang cấp: thẻ vừa cấp không bị trả về Trống', () => {
+  const e = moiKho(), r = phieuThe(e, '1205', 2), sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(x => x[0] === r.data.ma);
+  e._khiChoKhoa = () => { sp.rows[i][h.indexOf('Trạng thái')] = 'Đã chuyển BPKT'; e.capThe(i + 1, 'Lan'); };   // capThe ghi xong đúng lúc donKho đang chờ
+  e.khiDoiSheet({ changeType: 'EDIT' });
+  assert.strictEqual(sp.rows[i][h.indexOf('Thẻ đã cấp')], '10596, 10598');
+  assert.deepStrictEqual([10596, 10598].map(s => khoTheo(e, s)['Tình trạng']), ['Đã cấp', 'Đã cấp']);
+});
+
+const suaMaCan = (e, ma, v) => { const sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(x => x[0] === ma), c = h.indexOf('Mã căn');
+  sp.rows[i][c] = v; e.khiSuaSheet(suKien('Phiếu', i + 1, c + 1, '')); return n => sp.rows[i][h.indexOf(n)]; };
+
+t('sửa Mã căn: Tòa, Căn, Tên chủ nhà, sheet Xe đổi theo; đổi Trạng thái sau đó không ghi lại mã cũ', () => {
+  const e = moiKho();
+  e._sheets['Kho thẻ'].rows.push(dongKho({ 'Tòa': 'W4', 'Số thẻ': 40001, 'Tình trạng': 'Đã cấp', 'Căn': '0506', 'Tên chủ nhà': 'Lê Chủ Mới', 'Thẻ thứ': 1 }),
+    dongKho({ 'Tòa': 'W4', 'Số thẻ': 40300, 'Tình trạng': 'Trống' }));
+  const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Người Gửi', sdt: '0905333444', tuCach: 'Người thuê', camKet: [true, true, true],
+    viec: ['LAM_THE', 'GUI_XE'], lamThe: { lyDo: 'Làm thêm thẻ', soThe: 1, nguoiDung: [] }, guiXe: [{ loai: 'Xe máy', bien: '75A-111.11', the: '10001', ghiChu: '' }], thanhToan: 'Chuyển khoản' }]);
+  assert(r.ok, r.error);
+  const g = suaMaCan(e, r.data.ma, 'w4.506');
+  assert.deepStrictEqual(['Tòa', 'Căn', 'Mã căn', 'Tên chủ nhà'].map(g), ['W4', '0506', 'W4.0506', 'Lê Chủ Mới']);
+  assert(/Căn đã sửa: W1.1205 → W4.0506/.test(g('Ghi chú nội bộ')), g('Ghi chú nội bộ'));
+  const x = e._sheets['Xe'].rows.find(y => y[0] === r.data.ma); assert.deepStrictEqual([x[2], x[3]], ['W4', '0506']);
+  const sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(y => y[0] === r.data.ma), c = h.indexOf('Trạng thái');
+  sp.rows[i][c] = 'Đã chuyển BPKT'; e.khiSuaSheet(suKien('Phiếu', i + 1, c + 1, 'Mới'));
+  assert.deepStrictEqual([g('Mã căn'), g('Thẻ đã cấp')].map(String), ['W4.0506', '40300']);
+  assert.strictEqual(khoTheo(e, 40300)['Tên trên danh sách'], 'Lê Chủ Mới 1');
+});
+
+t('sửa Mã căn khi đã cấp thẻ: cùng tòa → Kho đổi căn; khác tòa, căn sai, để trống → giữ mã cũ; dòng trống không tạo phiếu', () => {
+  const e = moiKho(), key = e._props.ADMIN_KEY, r = phieuThe(e, '1205', 1);
+  e._sheets['Căn hộ'].appendRow(['W4', "'0506"]); e.CacheService.getScriptCache().remove('dscan');
+  post(e, 'qlCapNhat', [key, r.data.ma, { tt: 'Đã chuyển BPKT', nguoi: 'Lan' }]);
+  let g = suaMaCan(e, r.data.ma, '0201');
+  assert.deepStrictEqual([g('Căn'), g('Mã căn'), khoTheo(e, 10596)['Căn']], ['0201', 'W1.0201', '0201']);
+  ['W4.0506', 'W1.9999', ''].forEach(v => { g = suaMaCan(e, r.data.ma, v);
+    assert.deepStrictEqual([g('Tòa'), g('Căn'), g('Mã căn'), khoTheo(e, 10596)['Tình trạng']], ['W1', '0201', 'W1.0201', 'Đã cấp'], v); });
+  const sp = e._sheets['Phiếu'], n = sp.rows.length, c = sp.rows[0].indexOf('Mã căn'), d = sp.rows[0].map(() => ''); d[c] = 'W1.1205'; sp.rows.push(d);
+  e.khiSuaSheet(suKien('Phiếu', n + 1, c + 1, ''));
+  assert.strictEqual(sp.rows[n][0], '');
+});
+
 console.log(`\n${pass} bài kiểm tra đạt`);

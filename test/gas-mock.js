@@ -81,7 +81,7 @@ function makeEnv() {
   const ss = { _reg: sheets, deleteSheet: s => { delete sheets[s.name]; }, getId: () => 'SS1', getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
   const pad = n => ('0' + n).slice(-2);
   const env = {
-    SpreadsheetApp: { getActive: () => ss, openById: () => ss,
+    SpreadsheetApp: { flush() {}, getActive: () => ss, openById: () => ss,
       newDataValidation: () => ({ requireValueInList() { return this; }, requireCheckbox() { return this; }, build() { return {}; } }),
       newConditionalFormatRule: chuoi,
       newRichTextValue: () => { const o = { t: '', links: [] }; return boc(Object.assign(o, { setText(x) { o.t = x; return o; },
@@ -91,7 +91,7 @@ function makeEnv() {
       newTrigger: fn => ({ forSpreadsheet: id => { const mk = () => ({ create: () => { const t = { fn, id, getHandlerFunction: () => fn }; triggers.push(t); return t; } }); return { onEdit: mk, onChange: mk }; }, timeBased: () => { const b = { everyDays: () => b, atHour: () => b, nearMinute: () => b, inTimezone: () => b, create: () => { const t = { fn, getHandlerFunction: () => fn }; triggers.push(t); return t; } }; return b; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; }, removeAll: ks => ks.forEach(k => { delete cache[k]; }) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() { if (env._khiChoKhoa) { const f = env._khiChoKhoa; env._khiChoKhoa = null; f(); } }, releaseLock() {} }) },
     Utilities: {
       formatDate(d, tz, f) {
         const x = new Date(d.getTime() + 7 * 3600e3);
