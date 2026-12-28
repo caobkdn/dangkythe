@@ -810,7 +810,7 @@ function donKho(nguoi) {
   lock.waitLock(20000);
   try {
     // Đọc Phiếu SAU khi giữ khóa: nếu capThe đang ghi dở mà đọc trước thì phiếu chưa có số thẻ, thẻ vừa cấp bị trả nhầm về Trống
-    //.
+    // (xảy ra thật ngày 28/12/2026).
     const sp = sheet(SH.PHIEU), n = sp.getLastRow();
     if (n >= 2) sp.getRange(2, 1, n - 1, COT_PHIEU.length).getValues().forEach(v => {
       const r = docDong(v); if (r['Mã phiếu']) the[String(r['Mã phiếu'])] = String(r['Thẻ đã cấp'] || '').match(/\d{5,6}/g) || [];
