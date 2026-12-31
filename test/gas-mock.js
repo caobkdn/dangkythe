@@ -75,7 +75,7 @@ class Range {
     return f;
   }
 }
-function makeEnv() {
+function makeEnv(coSan) {   // coSan: { tên sheet: các dòng } đã có trên Sheet trước khi mã chạy
   const sheets = {}, props = {}, cache = {}, files = [], fetches = [];
   const triggers = [];
   const ss = { _reg: sheets, deleteSheet: s => { delete sheets[s.name]; }, getId: () => 'SS1', getSheetByName: n => sheets[n] ? boc(sheets[n]) : null, insertSheet: n => { sheets[n] = new Sheet(n); return boc(sheets[n]); } };
@@ -112,6 +112,7 @@ function makeEnv() {
     Logger: { log: m => env._log.push(m) }, _log: [],
     console
   };
+  Object.keys(coSan || {}).forEach(n => { sheets[n] = new Sheet(n); sheets[n].rows = coSan[n].map(r => r.slice()); });
   vm.createContext(env);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8'), env);
   env._sheets = sheets; env._triggers = triggers; env._props = props; env._cache = cache; env._files = files; env._fetches = fetches;

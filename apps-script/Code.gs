@@ -40,18 +40,28 @@ const LY_DO_THE = ['Làm thẻ lần đầu', 'Làm thêm thẻ', 'Thay thẻ b�
 const LY_DO_HUY = ['Chuyển nhượng / chuyển đi', 'Hết hợp đồng thuê', 'Mất thẻ', 'Thẻ hỏng, không dùng nữa'];
 const LOAI_XE = ['Ô tô (đỗ trong nhà)', 'Ô tô (đỗ ngoài trời)', 'Xe máy', 'Xe máy điện / xe đạp điện', 'Xe đạp'];
 
-const COT_PHIEU = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Mã căn',
+/** Thứ tự cột mặc định của sheet Phiếu (dùng khi tạo mới hoặc chuyển cấu trúc). Thứ tự thật đọc từ hàng tiêu đề, xem COT_PHIEU. */
+const COT_PHIEU_CHUAN = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Mã căn',
   'Việc cần làm', 'Lý do làm thẻ', 'Số thẻ', 'Tên chủ nhà', 'Gắn xe vào thẻ',
-  'Số điện thoại', 'Trạng thái', 'Thẻ đã cấp', 'Họ tên', 'Tư cách', 'Người dùng thẻ',
+  'Số điện thoại', 'Trạng thái', 'Thẻ đã cấp', 'Họ tên', 'Phí thực thu', 'Tư cách', 'Người dùng thẻ',
   'Số xe', 'Xe đăng ký mới', 'Thay đổi thông tin xe', 'Ngừng gửi xe', 'Hủy thẻ',
-  'Phí dự kiến', 'Hình thức thanh toán', 'Tình trạng thanh toán', 'Phí thực thu', 'Báo đã chuyển khoản', 'Ảnh biên lai',
+  'Phí dự kiến', 'Hình thức thanh toán', 'Tình trạng thanh toán', 'Báo đã chuyển khoản', 'Ảnh biên lai',
   'Phản hồi cho cư dân', 'Ghi chú nội bộ', 'Người xử lý', 'Cập nhật lúc', 'Ảnh',
   'Tóm tắt', 'Chi tiết (JSON)'];
 const HTTT = ['Chuyển khoản', 'Tiền mặt tại VP CSKH'];
 /** Tên hiện trên hàng tiêu đề sheet Phiếu khác tên dùng trong mã. */
 const TEN_COT_PHIEU = { 'Họ tên': 'Họ tên người đăng ký' };
-const TD_PHIEU = COT_PHIEU.map(k => TEN_COT_PHIEU[k] || k);
 const tuTenCot = t => { const k = Object.keys(TEN_COT_PHIEU).find(x => TEN_COT_PHIEU[x] === t); return k || t; };
+/** Thứ tự cột thật trên sheet Phiếu, đọc từ hàng tiêu đề mỗi lần chạy: kéo cột sang chỗ khác thì hệ thống vẫn ghi đúng cột.
+ *  Chưa có sheet, hoặc tiêu đề thiếu / lạ tên (sheet mới, cấu trúc cũ) thì dùng thứ tự mặc định. */
+function docThuTuCot() {
+  const s = bangTinh().getSheetByName(SH.PHIEU), n = COT_PHIEU_CHUAN.length;
+  if (!s || s.getLastRow() < 1 || s.getLastColumn() < n) return COT_PHIEU_CHUAN;
+  const td = s.getRange(1, 1, 1, n).getValues()[0].map(x => tuTenCot(String(x).trim()));
+  return COT_PHIEU_CHUAN.every(k => td.indexOf(k) >= 0) ? td : COT_PHIEU_CHUAN;
+}
+const COT_PHIEU = docThuTuCot();
+const TD_PHIEU = COT_PHIEU.map(k => TEN_COT_PHIEU[k] || k);
 const COT_XE = ['Mã phiếu', 'Thời gian gửi', 'Tòa', 'Căn', 'Việc', 'Loại xe', 'Biển số', 'Thẻ gắn',
   'Ngày áp dụng', 'Ghi chú', 'Trạng thái', 'Họ tên', 'Tên trên thẻ', 'Mã thẻ', 'Đã tích hợp'];
 const C_TT_XE = COT_XE.indexOf('Trạng thái') + 1;

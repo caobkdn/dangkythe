@@ -759,4 +759,24 @@ t('sửa Mã căn khi đã cấp thẻ: cùng tòa → Kho đổi căn; khác t�
   assert.strictEqual(sp.rows[n][0], '');
 });
 
+t('cột Phí thực thu đứng ngay trước Tư cách; Sheet đang ở thứ tự cũ hay mới đều ghi, đọc đúng cột', () => {
+  const chuan = makeEnv(); chuan.caiDat();
+  const moi = chuan._sheets['Phiếu'].rows[0].slice();
+  assert.strictEqual(moi.indexOf('Phí thực thu') + 1, moi.indexOf('Tư cách'));
+  const cu = moi.filter(k => k !== 'Phí thực thu'); cu.splice(cu.indexOf('Tình trạng thanh toán') + 1, 0, 'Phí thực thu');
+  assert.strictEqual(cu.indexOf('Phí thực thu'), 24);
+  [cu, moi].forEach(td => {
+    const e = makeEnv({ 'Phiếu': [td] }); e.caiDat();
+    e._sheets['Căn hộ'].appendRow(['W1', "'1205"]);
+    const r = phieuThe(e, '1205', 1, 'Chủ sở hữu'); assert(r.ok, r.error);
+    const sp = e._sheets['Phiếu'], g = k => sp.rows[1][td.indexOf(k)];
+    assert.deepStrictEqual(sp.rows[0], td, 'không tự đổi thứ tự cột');
+    assert.deepStrictEqual([g('Tư cách'), g('Phí dự kiến'), g('Phí thực thu'), g('Tình trạng thanh toán')], ['Chủ sở hữu', 100000, '', '💵 Tiền mặt – chờ thu']);
+    sp.rows[1][td.indexOf('Phí thực thu')] = 100000;
+    e.khiSuaSheet(suKien('Phiếu', 2, td.indexOf('Phí thực thu') + 1, ''));
+    assert.strictEqual(g('Tình trạng thanh toán'), '✓ Đã thu');
+    assert.strictEqual(post(e, 'qlDanhSach', [e._props.ADMIN_KEY]).data.length !== 0, true);
+  });
+});
+
 console.log(`\n${pass} bài kiểm tra đạt`);
