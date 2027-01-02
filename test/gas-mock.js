@@ -6,7 +6,7 @@ function cellIn(v) {
     if (v.startsWith("'")) return v.slice(1);
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);   // Sheets tự đổi chuỗi số thành số
     const d = /^(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d):(\d\d)$/.exec(v);   // chuỗi ngày dd/MM/yyyy HH:mm:ss → ngày (locale vi)
-    if (d) return new Date(+d[3], +d[2] - 1, +d[1], +d[4], +d[5], +d[6]);
+    if (d) return new Date(Date.UTC(+d[3], +d[2] - 1, +d[1], +d[4] - 7, +d[5], +d[6]));
   }
   return v;
 }
