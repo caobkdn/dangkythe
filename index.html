@@ -295,12 +295,13 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>3 · Ảnh giấy tờ <small>(không bắt buộc, tối đa 4)</small></h2>
-      <div class="hint" style="margin:0 0 8px">Ví dụ: giấy đăng ký xe, giấy ủy quyền, thẻ bị hỏng. Chỉ BQLTN xem được.</div>
+    <div class="card" id="cAnh">
+      <h2>3 · Ảnh giấy tờ <small id="anhTuy">(không bắt buộc, tối đa 4)</small></h2>
+      <div class="hint" id="anhHint" style="margin:0 0 8px"></div>
       <div class="photos" id="photos">
         <label class="addph" id="addPh"><b>+</b>Thêm ảnh<input type="file" id="file" accept="image/*" multiple hidden></label>
       </div>
+      <div class="st" id="stAnh"></div>
     </div>
 
     <div class="card">
@@ -627,7 +628,7 @@ function tinhPhiXe(){
   $('xePhi').textContent = tien(tong);
   const n = new Date(), cuoi = new Date(n.getFullYear(), n.getMonth()+1, 0);
   $('xeThang').textContent = `(tháng ${n.getMonth()+1}/${n.getFullYear()}, hiệu lực đến hết ${cuoi.getDate()}/${n.getMonth()+1})`;
-  capNhatTT();
+  capNhatTT(); capNutGui();
   return tong;
 }
 
@@ -647,8 +648,9 @@ function kiemNgayNgung(){
 
 /* ---------------- ảnh ---------------- */
 async function themAnh(e){
-  const files = Array.from(e.target.files||[]).slice(0, 4 - S.anh.length);
-  for (const f of files) { try { S.anh.push(await nenAnh(f)); } catch(_){} }
+  const files = Array.from(e.target.files||[]).slice(0, maxAnh() - S.anh.length);
+  S.anhLoi = false;
+  for (const f of files) { try { S.anh.push(await nenAnh(f)); } catch(_){ S.anhLoi = true; } }
   e.target.value = ''; veAnh();
 }
 function nenAnh(file){
@@ -672,7 +674,25 @@ function veAnh(){
     d.querySelector('button').onclick = ()=>{ S.anh.splice(i,1); veAnh(); };
     box.insertBefore(d, add);
   });
-  add.classList.toggle('hide', S.anh.length >= 4);
+  add.classList.toggle('hide', S.anh.length >= maxAnh());
+  capNutGui();
+}
+/* Gửi xe mới: mỗi xe (trừ xe đạp) phải có ít nhất 1 ảnh giấy tờ xe */
+function maxAnh(){ return B.maxAnh || 4; }
+function soXeCanAnh(){
+  if (S.viec.indexOf('GUI_XE') < 0) return 0;
+  return Array.from(document.querySelectorAll('#xeList .xLoai')).filter(x=>x.value && x.value !== 'Xe đạp').length;
+}
+function canAnh(){ return Math.min(soXeCanAnh(), maxAnh()); }
+function veAnhCan(){
+  const xe = soXeCanAnh(), can = canAnh(), co = S.anh.length;
+  $('anhTuy').textContent = can ? `(bắt buộc ${can} ảnh giấy tờ xe, tối đa ${maxAnh()})` : `(không bắt buộc, tối đa ${maxAnh()})`;
+  $('anhHint').innerHTML = can
+    ? 'Mỗi xe 1 ảnh <b>giấy đăng ký xe</b>, chụp rõ mặt có biển số. Xe chưa có giấy đăng ký (xe mới mua, xe đạp điện): chụp giấy hẹn, hóa đơn mua xe hoặc ảnh chiếc xe. Chỉ BQLTN xem được.'
+    : 'Ví dụ: giấy đăng ký xe, giấy ủy quyền, thẻ bị hỏng. Chỉ BQLTN xem được.';
+  if (S.anhLoi) st('stAnh', 'bad', 'Có ảnh không mở được. Vui lòng chụp lại hoặc chọn ảnh khác.');
+  else if (!can) st('stAnh');
+  else co >= can ? st('stAnh', 'ok', `✓ Đã có ${co} ảnh cho ${xe} xe.`) : st('stAnh', 'bad', `Còn thiếu ${can - co} ảnh giấy tờ xe (đã có ${co}/${can}).`);
 }
 
 /* ---------------- gửi ---------------- */
@@ -708,6 +728,7 @@ function gui(){
   else if (v('DOI_XE') && $('dxNd').value.trim().length < 5) m = 'Thay đổi thông tin xe: vui lòng ghi rõ cần thay đổi gì.';
   else if (v('NGUNG_XE') && !dong('nxBien').length) m = 'Ngừng gửi xe: vui lòng ghi biển số.';
   else if (v('NGUNG_XE') && !$('nxNgay').value) m = 'Ngừng gửi xe: vui lòng chọn ngày ngừng gửi.';
+  else if (S.anh.length < canAnh()) m = 'Mục 3: còn thiếu ' + (canAnh() - S.anh.length) + ' ảnh giấy tờ xe. Mỗi xe cần 1 ảnh (trừ xe đạp).';
   else if (tongPhi() > 0 && !S.httt) m = 'Vui lòng chọn hình thức thanh toán: chuyển khoản hoặc tiền mặt tại VP CSKH.';
   else if (cam.some(c=>!c)) m = 'Vui lòng tích đủ 3 ô xác nhận ở mục 4.';
   loi('errGui', m); if (m) return;
@@ -733,10 +754,10 @@ function gui(){
     S.xong = true; show('viewXong'); window.scrollTo(0,0);
   }).catch(e=>{
     loi('errGui', String(e && e.message || e) || 'Gửi chưa được, vui lòng thử lại.');
-  }).finally(()=>{ S.sending = false; $('btnGui').disabled = false; $('btnGui').textContent = 'Gửi đăng ký'; });
+  }).finally(()=>{ S.sending = false; $('btnGui').textContent = 'Gửi đăng ký'; capNutGui(); });
 }
 function moi(){
-  S.xong = false; S.httt = ''; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.remove('on-sel')); S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[];
+  S.xong = false; S.httt = ''; $('ttChon').querySelectorAll('button').forEach(x=>x.classList.remove('on-sel')); S.viec = []; S.lyDo=''; S.so=1; S.htXe=''; S.xe=[]; S.anh=[]; S.anhLoi=false;
   ['ltCu','ltCuThe','dxThe','gxThe','gxBien','gxGc','htThe','htKhac','htNgay','dxBien','dxNd','nxBien','nxThe','nxNgay','nxGc'].forEach(id=>$(id).value='');
   $('htLyDo').value=''; $('htKhac').classList.add('hide'); $('ltGanCu').checked=false; $('ltCuBox').classList.add('hide');
   document.querySelectorAll('.cam').forEach(c=>c.checked=false); capNutGui();
@@ -924,8 +945,15 @@ function veMine(){
 })();
 
 /* Chỉ cho gửi khi đã tích đủ 3 ô xác nhận */
-function capNutGui(){ const du = Array.from(document.querySelectorAll('.cam')).every(c=>c.checked);
-  $('btnGui').disabled = !du; $('camNhac').classList.toggle('hide', du); }
+/* Nút Gửi chỉ mở khi đủ ảnh giấy tờ xe (mục 3) và tích đủ 3 xác nhận (mục 4) */
+function capNutGui(){
+  veAnhCan();
+  const cam = Array.from(document.querySelectorAll('.cam')).every(c=>c.checked), thieu = Math.max(0, canAnh() - S.anh.length);
+  const viec = [thieu ? `Thêm ${thieu} ảnh giấy tờ xe ở mục 3` : '', cam ? '' : 'Tích đủ 3 ô xác nhận ở mục 4'].filter(Boolean);
+  $('btnGui').disabled = viec.length > 0 || S.sending;
+  $('camNhac').textContent = viec.map((t,i)=>i ? t.charAt(0).toLowerCase() + t.slice(1) : t).join(' và ') + ' để gửi đăng ký.';
+  $('camNhac').classList.toggle('hide', !viec.length);
+}
 document.querySelectorAll('.cam').forEach(c=>c.addEventListener('change', capNutGui));
 </script>
 </body>

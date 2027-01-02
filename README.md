@@ -32,7 +32,8 @@ Trang này thay cho Google Form "Phiếu đăng ký thẻ cư dân và phương 
 - Cư dân tra cứu tiến độ bằng **mã phiếu và 4 số cuối điện thoại**, nên người khác không xem được phiếu.
 - **Mã phiếu cũng là nội dung chuyển khoản**, có dạng `<tòa>.<căn>-T<ngày tháng>-<số thứ tự>-<3 ký tự ngẫu nhiên>`, ví dụ `W1.0408-T1209-003-K7M`. Nhìn mã là biết ngay tòa và căn khi đối soát sao kê.
 - Mỗi phiếu mới được báo vào nhóm Telegram của BQLTN.
-- Cư dân tải được tối đa 4 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQLTN.
+- Đăng ký gửi xe mới: mỗi xe (trừ xe đạp) bắt buộc 1 ảnh giấy tờ xe ở mục 3, thiếu thì nút Gửi bị khóa. Việc khác thì ảnh không bắt buộc.
+- Cư dân tải được tối đa 6 ảnh giấy tờ. Ảnh lưu trong thư mục Drive riêng của BQLTN.
 
 ## Triển khai Apps Script (làm một lần, khoảng 10 phút)
 

@@ -138,7 +138,7 @@ const MAC_DINH = {
 };
 
 const TZ = 'Asia/Ho_Chi_Minh';
-const MAX_ANH = 4;
+const MAX_ANH = 6;
 
 /* ======================= CỔNG VÀO ======================= */
 
@@ -287,7 +287,7 @@ function boot() {
     phiXe: dsToa().reduce((o, t) => { o[t] = {}; LOAI_XE.forEach(l => o[t][l] = phiXe(l, t)); return o; }, {}),
     thoiGian: c['Thời gian xử lý'],
     baoTruoc: Number(c['Báo trước ngừng gửi xe (ngày làm việc)']) || 0,
-    viec: VIEC, tuCach: TU_CACH, lyDoThe: LY_DO_THE, lyDoHuy: LY_DO_HUY, loaiXe: LOAI_XE
+    viec: VIEC, tuCach: TU_CACH, lyDoThe: LY_DO_THE, lyDoHuy: LY_DO_HUY, loaiXe: LOAI_XE, maxAnh: MAX_ANH
   };
 }
 
@@ -404,6 +404,9 @@ function guiPhieu(d) {
 
   const anh = (Array.isArray(d.anh) ? d.anh : []).slice(0, MAX_ANH);
   anh.forEach(a => { if (!/^data:image\/(jpeg|png);base64,/.test(a) || a.length > 2000000) loi('Ảnh không hợp lệ hoặc quá lớn.'); });
+  /* gửi xe mới: mỗi xe (trừ xe đạp) phải có ít nhất 1 ảnh giấy tờ xe */
+  const canAnh = (ct.GUI_XE || []).filter(x => x.loai !== 'Xe đạp').length;
+  if (anh.length < canAnh) loi('Mục 3: còn thiếu ' + (canAnh - anh.length) + ' ảnh giấy tờ xe. Mỗi xe đăng ký gửi cần 1 ảnh (trừ xe đạp).');
 
   const httt = HTTT.indexOf(d.thanhToan) >= 0 ? d.thanhToan : '';
   if (phi > 0 && !httt) loi('Vui lòng chọn hình thức thanh toán: chuyển khoản hoặc tiền mặt tại VP CSKH.');

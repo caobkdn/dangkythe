@@ -33,6 +33,17 @@ t('hàm lạ bị chặn', () => {
   assert(!r.ok && /không hợp lệ/.test(r.error));
 });
 
+const ANH_XE = n => Array.from({ length: n }, () => 'data:image/jpeg;base64,' + Buffer.from('anh').toString('base64'));
+t('gửi xe mới thiếu ảnh giấy tờ xe → báo lỗi; xe đạp không cần ảnh', () => {
+  const e = makeEnv(), xe = (loai, bien) => ({ loai: loai, bien: bien, the: '10001' });
+  const gui = (guiXe, n) => post(e, 'guiPhieu', [Object.assign(coBan(), { viec: ['GUI_XE'], guiXe: guiXe, anh: ANH_XE(n), thanhToan: 'Chuyển khoản' })]);
+  e.caiDat(); const hai = [xe('Xe máy', '75A-1'), xe('Xe đạp', 'Xanh'), xe('Ô tô (đỗ ngoài trời)', '75A-2')];
+  assert(/còn thiếu 2 ảnh/.test(gui(hai, 0).error)); assert(/còn thiếu 1 ảnh/.test(gui(hai, 1).error));
+  const r = gui(hai, 2); assert(r.ok, r.error);
+  const d = gui([xe('Xe đạp', 'Đỏ')], 0); assert(d.ok, d.error);
+  const nam = gui([1, 2, 3, 4, 5].map(i => xe('Xe máy', '75A-' + i)), 5); assert(nam.ok, nam.error);
+});
+
 t('thiếu việc → báo lỗi', () => {
   const r = post(env, 'guiPhieu', [coBan()]);
   assert(!r.ok && /ít nhất một việc/.test(r.error));
@@ -175,7 +186,7 @@ t('phí ô tô trong nhà: W2, W3 700.000đ; W1, W4 1.000.000đ', () => {
   assert.strictEqual(b.phiXe.W4['Xe máy điện / xe đạp điện'], 120000);
   const e4 = makeEnv(); e4.caiDat();
   const d = { toa: 'W2', can: '0801', ten: 'Trần Văn B', sdt: '0933000111', tuCach: 'Người thuê', camKet: [true, true, true], thanhToan: 'Tiền mặt tại VP CSKH',
-    viec: ['GUI_XE'], guiXe: [{ loai: 'Ô tô (đỗ trong nhà)', bien: '75A-111.11', the: 'W2.1' }, { loai: 'Ô tô (đỗ ngoài trời)', bien: '75A-222.22', the: 'W2.1' }] };
+    viec: ['GUI_XE'], guiXe: [{ loai: 'Ô tô (đỗ trong nhà)', bien: '75A-111.11', the: 'W2.1' }, { loai: 'Ô tô (đỗ ngoài trời)', bien: '75A-222.22', the: 'W2.1' }], anh: ANH_XE(2) };
   const r = post(e4, 'guiPhieu', [d]); assert(r.ok, r.error);
   assert.strictEqual(r.data.phi, 700000 + 500000);
   assert(/700\.000đ\/tháng/.test(r.data.tomTat[0]), r.data.tomTat[0]);
@@ -624,7 +635,7 @@ t('Việc gắn xe: mỗi xe – thẻ một dòng có mã thẻ; tích xong →
 t('Việc gắn xe: chỉ thẻ đang có; Hủy thẻ vào danh sách, Gắn vào thẻ mới / gửi xe vào thẻ mới thì không', () => {
   const e = moiKho();
   const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Nguyễn Thị Thuê', sdt: '0905333444', tuCach: 'Chủ sở hữu', camKet: [true, true, true],
-    viec: ['HUY_THE', 'GUI_XE'], huyThe: { maThe: '10300', lyDo: 'Mất thẻ', ngay: '2026-12-22', coXe: 'Không' },
+    anh: ANH_XE(2), viec: ['HUY_THE', 'GUI_XE'], huyThe: { maThe: '10300', lyDo: 'Mất thẻ', ngay: '2026-12-22', coXe: 'Không' },
     guiXe: [{ loai: 'Xe máy', bien: '75A-1', the: 'Thẻ mới' }, { loai: 'Xe máy', bien: '75A-2', the: '10001' }], thanhToan: 'Tiền mặt tại VP CSKH' }]);
   assert(r.ok, JSON.stringify(r));
   const sp = e._sheets['Phiếu'], c = k => sp.rows[0].indexOf(k), i = sp.rows.findIndex(x => x[0] === r.data.ma);
@@ -734,7 +745,7 @@ t('sửa Mã căn: Tòa, Căn, Tên chủ nhà, sheet Xe đổi theo; đổi Tr�
   e._sheets['Kho thẻ'].rows.push(dongKho({ 'Tòa': 'W4', 'Số thẻ': 40001, 'Tình trạng': 'Đã cấp', 'Căn': '0506', 'Tên chủ nhà': 'Lê Chủ Mới', 'Thẻ thứ': 1 }),
     dongKho({ 'Tòa': 'W4', 'Số thẻ': 40300, 'Tình trạng': 'Trống' }));
   const r = post(e, 'guiPhieu', [{ toa: 'W1', can: '1205', ten: 'Người Gửi', sdt: '0905333444', tuCach: 'Người thuê', camKet: [true, true, true],
-    viec: ['LAM_THE', 'GUI_XE'], lamThe: { lyDo: 'Làm thêm thẻ', soThe: 1, nguoiDung: [] }, guiXe: [{ loai: 'Xe máy', bien: '75A-111.11', the: '10001', ghiChu: '' }], thanhToan: 'Chuyển khoản' }]);
+    anh: ANH_XE(1), viec: ['LAM_THE', 'GUI_XE'], lamThe: { lyDo: 'Làm thêm thẻ', soThe: 1, nguoiDung: [] }, guiXe: [{ loai: 'Xe máy', bien: '75A-111.11', the: '10001', ghiChu: '' }], thanhToan: 'Chuyển khoản' }]);
   assert(r.ok, r.error);
   const g = suaMaCan(e, r.data.ma, 'w4.506');
   assert.deepStrictEqual(['Tòa', 'Căn', 'Mã căn', 'Tên chủ nhà'].map(g), ['W4', '0506', 'W4.0506', 'Lê Chủ Mới']);
