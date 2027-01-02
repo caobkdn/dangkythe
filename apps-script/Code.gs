@@ -807,7 +807,7 @@ function khiSuaSheet(e) {
 
 /** Xóa dòng (hoặc thay đổi cấu trúc) trên Sheet: đối chiếu Kho thẻ với Phiếu. */
 function khiDoiSheet(e) {
-  try { if (!e || ['REMOVE_ROW', 'OTHER', 'EDIT'].indexOf(String(e.changeType)) >= 0) donKho('Xóa trên Google Sheet'); }
+  try { if (!e || ['REMOVE_ROW', 'OTHER', 'EDIT'].indexOf(String(e.changeType)) >= 0) donKho('Xóa trên Google Sheet', true); }
   catch (err) { Logger.log('Lỗi đối chiếu Kho thẻ: ' + err); }
 }
 
@@ -816,7 +816,15 @@ function nhaKhoa(lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseL
 
 /** Thẻ Đã cấp, chưa giao (Chưa nhận thẻ = x) mà phiếu đã bị xóa khỏi sheet Phiếu, hoặc số thẻ đã bị xóa khỏi
  *  cột Thẻ đã cấp của phiếu: trả về Trống. Thẻ cư dân đã nhận thì giữ nguyên (thẻ đang được dùng). */
-function donKho(nguoi) {
+/* boQuaMoi (trigger onChange): bỏ qua thẻ vừa ghi trong 2 phút mà phiếu vẫn còn, vì onChange chạy song song với onEdit và có thể đọc
+   phải bản cũ của sheet Phiếu. Đã trả nhầm thẻ vừa cấp ngày 28/12/2026 và 02/01/2027. Xóa tay ô Thẻ đã cấp do onEdit xử lý ngay. */
+const MOI_GHI_MS = 120000;
+function vuaGhi(x) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}:\d{2})/.exec(String(x || ''));
+  const t = x && x.getTime ? x.getTime() : m ? new Date(m[3] + '-' + m[2] + '-' + m[1] + 'T' + m[4] + '+07:00').getTime() : NaN;
+  return Math.abs(Date.now() - t) < MOI_GHI_MS;
+}
+function donKho(nguoi, boQuaMoi) {
   if (!bangTinh().getSheetByName(SH.KHO)) return [];
   const the = {}, tra = {};
   const lock = LockService.getScriptLock();
@@ -833,6 +841,7 @@ function donKho(nguoi) {
       const ma = String(k.o(i, 'Mã phiếu') || ''), so = String(k.o(i, 'Số thẻ')).replace(/\D/g, '');
       if (!ma || String(k.o(i, 'Tình trạng')) !== 'Đã cấp' || String(k.o(i, 'Chưa nhận thẻ')).toLowerCase() !== 'x') return;
       if (the[ma] && the[ma].indexOf(so) >= 0) return;
+      if (boQuaMoi && the[ma] && vuaGhi(k.o(i, C_KHO_LUC))) return;
       traMotThe(k, i, ma);
       (tra[ma] = tra[ma] || []).push(so);
     });

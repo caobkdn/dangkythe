@@ -737,6 +737,17 @@ t('donKho chờ khóa trong lúc capThe đang cấp: thẻ vừa cấp không b�
   assert.deepStrictEqual([10596, 10598].map(s => khoTheo(e, s)['Tình trạng']), ['Đã cấp', 'Đã cấp']);
 });
 
+t('onChange đọc phải bản cũ của Phiếu (chưa thấy số thẻ): thẻ vừa cấp được giữ; quá 2 phút mới trả; xóa tay thì onEdit trả ngay', () => {
+  const e = moiKho(), r = phieuThe(e, '1205', 1), sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(x => x[0] === r.data.ma), c = h.indexOf('Thẻ đã cấp');
+  e.capThe(i + 1, 'Lan'); const so = Number(sp.rows[i][c]), kho = e._sheets['Kho thẻ'].rows, tt = () => khoTheo(e, so)['Tình trạng'];
+  sp.rows[i][c] = ''; e.khiDoiSheet({ changeType: 'OTHER' }); assert.strictEqual(tt(), 'Đã cấp');
+  const luc = kho[0].map(x => String(x).split('\n')[0]).indexOf('Cập nhật lúc');
+  kho.find(x => Number(x[kho[0].indexOf('Số thẻ')]) === so)[luc] = new Date(Date.now() - 180000);
+  e.khiDoiSheet({ changeType: 'OTHER' }); assert.strictEqual(tt(), 'Trống');
+  e.capThe(i + 1, 'Lan'); assert.strictEqual(tt(), 'Đã cấp');
+  sp.rows[i][c] = ''; e.khiSuaSheet(suKien('Phiếu', i + 1, c + 1, String(so))); assert.strictEqual(tt(), 'Trống');
+});
+
 const suaMaCan = (e, ma, v) => { const sp = e._sheets['Phiếu'], h = sp.rows[0], i = sp.rows.findIndex(x => x[0] === ma), c = h.indexOf('Mã căn');
   sp.rows[i][c] = v; e.khiSuaSheet(suKien('Phiếu', i + 1, c + 1, '')); return n => sp.rows[i][h.indexOf(n)]; };
 
